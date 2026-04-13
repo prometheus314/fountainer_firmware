@@ -1,0 +1,112 @@
+# Konsole: primaer UART0 (43/44) — auf der 24V-Platine (HW2.x) ist das der
+# EINZIGE Kanal (CP2102N; natives USB des S3 ist dort nicht herausgefuehrt).
+# Sekundaer USB-Serial-JTAG: das Devkit (HW1.x) behaelt seine Log-Ausgabe
+# auf ttyACM. Kein Code nutzt Konsolen-EINGABE — der Wechsel ist verlustfrei.
+# hal.c parkt 43/44 deshalb nicht mehr (CH343-LEDs am Devkit flackern nun
+# bei Konsolenverkehr — kosmetisch).
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_APP_UPDATE_RECOVERY=n
+# OTA-Download über Klartext-HTTP erlauben (Testbed; in Produktion wss/https + CA).
+# Ohne dieses Flag verwirft esp_https_ota_begin() http-URLs mit ESP_ERR_INVALID_ARG.
+CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP=y
+# FreeRTOS-Laufzeitstatistik für System_Utilization (CPU-Last je Intervall).
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+# WPA3/SAE clientseitig NICHT bewerben (kein RSNXE-Element im Assoc-Request).
+# Manche WPA2/WPA3-Mixed-Router weisen die Assoziation sonst dauerhaft mit
+# Status 30 ("comeback") ab -> ~3 min, während Dual-Band-Geräte sich verbinden.
+# (Quellen: EMS-ESP32 #1073 FRITZ!Box, WLED #5568.) Reine WPA2-PSK-Anmeldung.
+CONFIG_ESP_WIFI_ENABLE_WPA3_SAE=n
+# --- Signierte OTA-Updates: "Signed App Verification without Secure Boot" ---
+# Reine SOFTWARE-Pruefung des RSA-3072-Signaturblocks beim OTA (esp_ota/
+# esp_https_ota verifizieren gegen den Public Key der LAUFENDEN App).
+# Es werden KEINE eFuses gebrannt (kein Secure Boot, keine Flash Encryption)
+# -> vollstaendig reversibel. Das initiale signierte Image kommt per USB.
+# Key: Testbed-PKI ../CA/ota_signing/ota_signing_key.pem (Dummy).
+CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y
+CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="../DO_NOT_COMMIT/CA/ota_signing/ota_signing_key.pem"
+# --- Power Management: DFS (dynamic frequency scaling) 80..160 MHz ----------
+# power_mgmt.c haelt im HIGH-Modus einen CPU_FREQ_MAX-Lock (160 MHz) und gibt
+# ihn nach 5 min Inaktivitaet frei -> DFS senkt auf 80 MHz; dazu Modem-Sleep.
+# BEWUSST OHNE Tickless-Idle/Light-Sleep (USB-Serial/JTAG-Konsole + WS-Latenz).
+CONFIG_PM_ENABLE=y
+# --- TWDT als harte Rueckfallebene UNTER dem App-Watchdog (Watchdog_v1.md) --
+# 60 s: deutlich ueber der laengsten Task-Periode (5 s) + Zyklus-Budgets und
+# den Netz-Timeouts (WS-Send 10 s, HTTP 30 s). PANIC=y: ein Busy-/Block-Haenger
+# eines abonnierten Tasks (task_manager-Tasks, app_wd-Task, main_init) endet
+# in Panic -> Reboot mit Reset_Reason=6 statt einer folgenlosen Warnung.
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=60
+CONFIG_ESP_TASK_WDT_PANIC=y
+# --- TLS-Session-Tickets (Link_Robustness_v1 §B3) ---------------------------
+# Reconnects nutzen Session-Resumption statt eines vollen mTLS-Handshakes —
+# auf verlustreichen Links der entscheidende Airtime-/Latenzgewinn bei
+# Flatter-Reconnects. Python-ssl serverseitig liefert Tickets automatisch.
+CONFIG_ESP_TLS_CLIENT_SESSION_TICKETS=y
+# --- Lokaler WSS-Server (Entwurf/firmware_server.md) ------------------------
+# HTTPS-Server + WebSocket-Support fuer den lokalen Wartungszugang
+# (wss://<geraete-ip>:4443/ws, mTLS via cacert_pem -> VERIFY_REQUIRED).
+CONFIG_ESP_HTTPS_SERVER_ENABLE=y
+CONFIG_HTTPD_WS_SUPPORT=y
+# httpd braucht max_open_sockets + 3 reservierte fds; daneben Cloud-WS-Client,
+# OTA-Download und DNS. Default 10 war zu knapp.
+CONFIG_LWIP_MAX_SOCKETS=16
+# M1-ERGEBNIS (2026-08-14): 1 TLS-Server-Session kostet ~36 KB; die 2. Session
+# scheiterte am Handshake-Peak (frei: nur noch ~23 KB). Erster gezogener Hebel:
+# DYNAMIC_BUFFER — mbedTLS allokiert RX/TX-Puffer pro Record und gibt sie
+# danach frei; idle Sessions halten damit fast keinen Puffer-RAM. GLOBAL
+# (wirkt auch auf die Cloud-Verbindung) -> Cloud-Regression nach Aktivierung
+# zwingend (Teil der M1-Wiederholung).
+CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
+# WEITERE MESS-HEBEL (bewusst NICHT gesetzt — erst wenn M1/M2 es erfordern):
+#   CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=4096   (~12 KB weniger RAM je TLS-
+#       Session; Gefahr: eingehende TLS-Records >4 KB — OTA-Download!)
+#   CONFIG_ESP_TLS_SERVER_SESSION_TICKETS=y  (guenstigere Re-Handshakes)
+#   MBEDTLS_ECP_DP_*-Kurven ausduennen       (Flash/RAM)
+# --- RAM-Freiraum -----------------------------------------------------------
+# Die generierten sdkconfig.esp32s3* sind git-ignored; Aenderungen gehoeren
+# HIERHER (vor dem Build die generierten Dateien loeschen, damit sie neu
+# entstehen). Jede Zeile einzeln am Devkit gemessen.
+# -Os statt -Og: kleinerer IRAM-Code -> mehr DRAM-Heap, ~25 % weniger Flash.
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+# WLAN-Code/RX-Pfad NICHT ins IRAM (je ~15 KB SRAM zurueck an den Heap);
+# Durchsatz sinkt — irrelevant bei 1-kB-Protokollrahmen.
+CONFIG_ESP_WIFI_IRAM_OPT=n
+CONFIG_ESP_WIFI_RX_IRAM_OPT=n
+# Statische RX-Puffer 10 -> 6 (je 1,6 KB), dynamische RX/TX 32 -> 16 (Spitzen).
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=16
+# Kein IPv6 (nirgends genutzt: Server per IPv4/A-Record), kein SoftAP (STA only).
+CONFIG_LWIP_IPV6=n
+CONFIG_ESP_WIFI_SOFTAP_SUPPORT=n
+# Main-Task-Stack: app_main kehrt zurueck (Stack wird danach freigegeben),
+# der Selbsttest (-Os, env esp32s3_test) braucht mehr als die 3584 B Default.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# Nicht genutzte IDF-Features abschalten.
+# Zertifikatsbuendel (69 kB Flash): die Firmware pinnt ausschliesslich die
+# eigene Root-CA (certs_gen.c / Factory-Config), esp_crt_bundle_* wird nie gerufen.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=n
+# WLAN: nur WPA2-PSK (network_config), kein EAP/Enterprise, kein OWE, kein SoftAP
+# -> auch kein DHCP-Server noetig.
+CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n
+CONFIG_ESP_WIFI_ENABLE_WPA3_OWE_STA=n
+CONFIG_LWIP_DHCPS=n
+# TLS: Testbed-PKI ist RSA-2048/4096 mit ECDHE; nur die gaengigen Kurven behalten.
+CONFIG_MBEDTLS_SSL_RENEGOTIATION=n
+CONFIG_MBEDTLS_ECP_DP_SECP192R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_SECP224R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_SECP192K1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_SECP224K1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_SECP256K1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_BP256R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_BP384R1_ENABLED=n
+CONFIG_MBEDTLS_ECP_DP_BP512R1_ENABLED=n

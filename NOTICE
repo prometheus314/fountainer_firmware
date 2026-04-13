@@ -1,0 +1,14 @@
+Fountainer Firmware
+Copyright 2026 Melowsyne Unipessoal Lda
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+The software is provided "AS IS", without warranties or conditions of any kind;
+in no event shall the copyright holder be liable for any damages (see sections 7 and 8 of the license).
+"Melowsyne" and "Fountainer" are names of Melowsyne Unipessoal Lda; the license grants no trademark rights.
+
+Build-time dependencies (not included in this repository, fetched by the build
+and linked into firmware images; see their own license files):
+- ESP-IDF 5.5 (Apache-2.0) incl. FreeRTOS (MIT), lwIP (BSD-3-Clause),
+  Mbed TLS (Apache-2.0), cJSON (MIT) and further components.
+- espressif/esp_websocket_client (Apache-2.0), via the ESP-IDF Component Manager.
+- Pressure simulator (simulator/) only: Catch2 (BSL-1.0), fountainer_client_framework (Apache-2.0).
