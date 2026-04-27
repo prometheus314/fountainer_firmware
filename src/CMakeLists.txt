@@ -29,6 +29,7 @@ idf_component_register(
         esp_timer
         nvs_flash
         json
+        datapoints
         esp_http_client
         esp_https_server
         esp_https_ota
