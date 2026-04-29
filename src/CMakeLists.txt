@@ -20,7 +20,7 @@ list(FILTER app_sources EXCLUDE REGEX "/src/components/")
 
 idf_component_register(
     SRCS ${app_sources}
-    INCLUDE_DIRS "." "core" "device"
+    INCLUDE_DIRS "." "core" "device" "selftest"
     REQUIRES
         driver
         esp_wifi
