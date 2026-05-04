@@ -30,6 +30,7 @@ idf_component_register(
         nvs_flash
         json
         datapoints
+        event_manager
         esp_http_client
         esp_https_server
         esp_https_ota
