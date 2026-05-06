@@ -31,6 +31,7 @@ idf_component_register(
         json
         datapoints
         event_manager
+        task_manager
         esp_http_client
         esp_https_server
         esp_https_ota
