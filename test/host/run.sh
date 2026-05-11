@@ -13,6 +13,16 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ESP="$(cd "$HERE/../.." && pwd)"
 OUT="${TMPDIR:-/tmp}/test_pump_manager"
 
+# Log-Byte-Ring (logger_datenstruktuer.md): ebenfalls PURE — variable Records,
+# Wrap-Marker, DROP_OLDEST-Eviction, iter_seek; 100k-Stress gegen Schattenmodell.
+OUT3="${TMPDIR:-/tmp}/test_log_ring"
+gcc -Wall -Wextra \
+    -I "$ESP/src/components/logging/include" \
+    "$HERE/test_log_ring.c" "$ESP/src/components/logging/src/log_ring.c" \
+    -o "$OUT3"
+
+"$OUT3"
+
 # Datapoints (dp_write_batch: Validierung, Atomaritaet, Konkurrenz). Braucht
 # cJSON aus der Toolchain + Mocks -> eigener Runner.
 bash "$HERE/run_datapoints.sh"
