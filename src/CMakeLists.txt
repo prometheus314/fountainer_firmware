@@ -33,6 +33,7 @@ idf_component_register(
         event_manager
         task_manager
         logging
+        watchdog
         esp_http_client
         esp_https_server
         esp_https_ota
