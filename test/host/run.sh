@@ -13,6 +13,13 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ESP="$(cd "$HERE/../.." && pwd)"
 OUT="${TMPDIR:-/tmp}/test_pump_manager"
 
+gcc -Wall -Wextra \
+    -I "$ESP/src/device" \
+    "$HERE/test_pump_manager.c" "$ESP/src/device/pump_manager.c" \
+    -lm -o "$OUT"
+
+"$OUT"
+
 # Log-Byte-Ring (logger_datenstruktuer.md): ebenfalls PURE — variable Records,
 # Wrap-Marker, DROP_OLDEST-Eviction, iter_seek; 100k-Stress gegen Schattenmodell.
 OUT3="${TMPDIR:-/tmp}/test_log_ring"
