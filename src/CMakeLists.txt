@@ -34,6 +34,7 @@ idf_component_register(
         task_manager
         logging
         watchdog
+        clientside_protocol
         esp_http_client
         esp_https_server
         esp_https_ota
