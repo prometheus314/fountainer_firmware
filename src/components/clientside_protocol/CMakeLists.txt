@@ -6,6 +6,7 @@ idf_component_register(
         "src/fountain_msgs.c"   # generiert aus fountain_proto_schema/schema.py
         "src/fp_auth.c"
         "src/fp_envelope.c"
+        "src/fp_session.c"
     INCLUDE_DIRS "include"
     REQUIRES json mbedtls esp_websocket_client esp_event esp_timer
 )

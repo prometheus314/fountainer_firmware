@@ -88,6 +88,15 @@ else
     FAIL=1
 fi
 
+echo; echo "== 2) Session-Pfad (hello -> ota_check -> ota_none -> command -> Replay) =="
+if gcc -Wall "${SANFLAGS[@]}" "${INC[@]}" "$HERE/test_session.c" \
+       src/fp_session.c src/fp_envelope.c src/fp_auth.c src/fountain_msgs.c \
+       "${CJSON_SRC[@]}" "${MB_OBJS[@]}" "${LIBS[@]}" -o "$WORK/test_session"; then
+    ( cd "$CP" && "$WORK/test_session" ) || FAIL=1
+else
+    FAIL=1
+fi
+
 # Baut und startet einen weiteren Test. $1 = Titel, $2 = Name des Binaries,
 # Rest = Quellen und zusaetzliche Compiler-/Linker-Schalter.
 run_test() {
@@ -100,6 +109,9 @@ run_test() {
         FAIL=1
     fi
 }
+
+AUTH=(src/fp_auth.c)
+CORE=(src/fp_session.c src/fp_envelope.c src/fp_auth.c src/fountain_msgs.c)
 
 echo
 if [ "$FAIL" = "0" ]; then
