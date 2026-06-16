@@ -7,6 +7,8 @@ idf_component_register(
         "src/fp_auth.c"
         "src/fp_envelope.c"
         "src/fp_session.c"
+        "src/fp_ws.c"
+        "src/fp_task.c"
     INCLUDE_DIRS "include"
     REQUIRES json mbedtls esp_websocket_client esp_event esp_timer
 )
