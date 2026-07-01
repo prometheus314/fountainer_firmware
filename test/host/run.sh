@@ -20,6 +20,16 @@ gcc -Wall -Wextra \
 
 "$OUT"
 
+# Link-Score (Link_Robustness_v1): ebenfalls PURE — RSSI/Zaehler rein,
+# Score/Hysterese raus; testet Basiskurve, Malus-Caps, EMA und POOR/GOOD.
+OUT2="${TMPDIR:-/tmp}/test_link_score"
+gcc -Wall -Wextra \
+    -I "$ESP/src/network" \
+    "$HERE/test_link_score.c" "$ESP/src/network/link_score.c" \
+    -o "$OUT2"
+
+"$OUT2"
+
 # Log-Byte-Ring (logger_datenstruktuer.md): ebenfalls PURE — variable Records,
 # Wrap-Marker, DROP_OLDEST-Eviction, iter_seek; 100k-Stress gegen Schattenmodell.
 OUT3="${TMPDIR:-/tmp}/test_log_ring"
