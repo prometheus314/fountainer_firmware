@@ -29,6 +29,7 @@ idf_component_register(
         esp_timer
         nvs_flash
         json
+        factory_config
         datapoints
         event_manager
         task_manager
