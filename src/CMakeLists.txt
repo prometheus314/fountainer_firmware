@@ -34,6 +34,7 @@ idf_component_register(
         event_manager
         task_manager
         logging
+        pressure_history
         watchdog
         clientside_protocol
         esp_http_client

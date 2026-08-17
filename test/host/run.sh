@@ -40,6 +40,16 @@ gcc -Wall -Wextra \
 
 "$OUT3"
 
+# Druck-Sample-Ring (drucksensor_datenstruktur.md): PURE — DROP_OLDEST,
+# lueckenlose Seqs, nicht-destruktiver since_seq-Cursor.
+OUT4="${TMPDIR:-/tmp}/test_pressure_ring"
+gcc -Wall -Wextra \
+    -I "$ESP/src/components/pressure_history/include" \
+    "$HERE/test_pressure_ring.c" "$ESP/src/components/pressure_history/src/pressure_ring.c" \
+    -o "$OUT4"
+
+"$OUT4"
+
 # Datapoints (dp_write_batch: Validierung, Atomaritaet, Konkurrenz). Braucht
 # cJSON aus der Toolchain + Mocks -> eigener Runner.
 bash "$HERE/run_datapoints.sh"
