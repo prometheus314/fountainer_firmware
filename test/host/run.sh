@@ -53,3 +53,7 @@ gcc -Wall -Wextra \
 # Datapoints (dp_write_batch: Validierung, Atomaritaet, Konkurrenz). Braucht
 # cJSON aus der Toolchain + Mocks -> eigener Runner.
 bash "$HERE/run_datapoints.sh"
+
+# Modultests: Druckszenarien, command,
+# network_config, pump_task — gegen Stubs/Mocks, eigener Runner.
+bash "$HERE/run_modules.sh"
