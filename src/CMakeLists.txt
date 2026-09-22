@@ -35,6 +35,7 @@ idf_component_register(
         task_manager
         logging
         pressure_history
+        canopen
         watchdog
         clientside_protocol
         esp_http_client

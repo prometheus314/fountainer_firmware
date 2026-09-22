@@ -50,6 +50,17 @@ gcc -Wall -Wextra \
 
 "$OUT4"
 
+# CANopen-Slave-Kern (co_core, CiA-301-Teilmenge): PURE — Frames/Zeit rein,
+# Frames raus; prueft NMT/Heartbeat, SDO expedited+segmentiert (Toggle,
+# Aborts, Timeout), TPDO/RPDO-Mapping via SDO, SYNC, EMCY byteexakt.
+OUT5="${TMPDIR:-/tmp}/test_co_core"
+gcc -Wall -Wextra \
+    -I "$ESP/src/components/canopen/include" \
+    "$HERE/test_co_core.c" "$ESP/src/components/canopen/src/co_core.c" \
+    -o "$OUT5"
+
+"$OUT5"
+
 # Datapoints (dp_write_batch: Validierung, Atomaritaet, Konkurrenz). Braucht
 # cJSON aus der Toolchain + Mocks -> eigener Runner.
 bash "$HERE/run_datapoints.sh"
