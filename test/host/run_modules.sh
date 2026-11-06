@@ -40,3 +40,26 @@ INC=(-I "$HERE/mocks" -I "$HERE" -I "$ESP/src/selftest" -I "$ESP/src/device" -I 
      -I "$ESP/src/components/pressure_history/include" -I "$ESP/src/components/clientside_protocol/include"
      -I "$ESP/src/components/task_manager/include" "${CJSON_INC[@]}")
 CFLAGS=(-Wall -Wextra -Wno-unused-variable -O1 -pthread -DFW_SELFTEST=1 ${TCHECK_VERBOSE:+-DTCHECK_VERBOSE})
+
+echo "== test_pump_scenarios"
+gcc "${CFLAGS[@]}" "${INC[@]}" "$HERE/test_pump_scenarios.c" "$ESP/src/selftest/pump_scenarios.c" \
+    "$ESP/src/device/pump_manager.c" -lm -o "$OUTDIR/test_pump_scenarios"
+"$OUTDIR/test_pump_scenarios"
+
+echo "== test_command"
+gcc "${CFLAGS[@]}" "${INC[@]}" "$HERE/test_command.c" "$HERE/stubs_common.c" "$HERE/mocks/mocks.c" "$HERE/stubs_pump.c" \
+    "$ESP/src/device/command.c" -o "$OUTDIR/test_command"
+"$OUTDIR/test_command"
+
+echo "== test_network_config"
+gcc "${CFLAGS[@]}" "${INC[@]}" "$HERE/test_network_config.c" "$HERE/stubs_common.c" "$HERE/mocks/mocks.c" \
+    "$ESP/src/network/network_config.c" "$ESP/src/components/datapoints/datapoints.c" \
+    "${CJSON_SRC[@]}" -lm "${CJSON_LINK[@]}" -o "$OUTDIR/test_network_config"
+"$OUTDIR/test_network_config"
+
+echo "== test_pump_task"
+gcc "${CFLAGS[@]}" "${INC[@]}" "$HERE/test_pump_task.c" "$HERE/stubs_common.c" "$HERE/mocks/mocks.c" \
+    "$ESP/src/device/pump_task.c" "$ESP/src/device/pump_manager.c" \
+    "$ESP/src/components/datapoints/datapoints.c" \
+    "${CJSON_SRC[@]}" -lm "${CJSON_LINK[@]}" -o "$OUTDIR/test_pump_task"
+"$OUTDIR/test_pump_task"
