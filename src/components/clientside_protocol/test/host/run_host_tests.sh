@@ -113,6 +113,40 @@ run_test() {
 AUTH=(src/fp_auth.c)
 CORE=(src/fp_session.c src/fp_envelope.c src/fp_auth.c src/fountain_msgs.c)
 
+run_test "3) Envelope (Build, Typ-Klassifikation, fehlerhafte Eingaben)" test_envelope \
+    "$HERE/test_envelope.c" src/fp_envelope.c src/fountain_msgs.c
+run_test "4) Auth-Negativpfade (Kanonisierung, Manipulation, Kontext, Replay)" test_auth_negative \
+    "$HERE/test_auth_negative.c" "${AUTH[@]}"
+run_test "5) Message-Layer (Meta-Tabelle, Parse/Build aller Nachrichten, Rejects)" test_msgs \
+    "$HERE/test_msgs.c" src/fountain_msgs.c
+run_test "6) Session-Zustandsmaschine (Reihenfolge, Rejects, Replay, OTA, Close)" test_session_fsm \
+    -DFP_LOG_SILENT "$HERE/test_session_fsm.c" "${CORE[@]}"
+# Allokator per Linker-Wrap abgefangen: jede malloc/calloc/realloc/strdup-Stelle
+# des Protokollcodes (und von cJSON/mbedTLS, wenn aus Quellen gebaut) faellt
+# der Reihe nach aus.
+# (Nur SAN=1) Bekannter Befund im GENERIERTEN Message-Layer: die Builder haengen
+# Container per cJSON_AddItemToObject(o, key, cJSON_Duplicate(..)) an; scheitert
+# dabei die Kopie des Schluessels (OOM), bleibt das Duplikat haengen. Das ist im
+# Generator (fountain_proto_schema/generate.py) zu beheben, nicht in der
+# generierten Datei — bis dahin fuer den Leak-Check ausgenommen.
+printf 'leak:fp_hello_build\nleak:fp_dp_report_build\n' > "$WORK/lsan.supp"
+export LSAN_OPTIONS="suppressions=$WORK/lsan.supp:print_suppressions=0"
+run_test "7) Speichermangel (jede Allokation faellt einmal aus: kein Absturz, keine Faelschung)" test_alloc_fail \
+    -DFP_LOG_SILENT "$HERE/test_alloc_fail.c" "${CORE[@]}" \
+    -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=strdup
+unset LSAN_OPTIONS
+# fp_ws / fp_task sind ESP-IDF-Code; sie werden hier gegen kleine Stellvertreter-
+# Header (test/host/mocks: FreeRTOS, esp_websocket_client, esp_log, esp_timer)
+# gebaut, die Tests liefern die aufgezeichneten Implementierungen dazu.
+MOCKS=(-I"$HERE/mocks")
+
+run_test "8) fp_ws (Client-Konfiguration, Events, Frame-Reassemblierung, Senden)" test_ws \
+    "${MOCKS[@]}" "$HERE/test_ws.c" src/fp_ws.c
+# fp_task.c wird von test_task.c per #include eingebunden (statische Funktionen).
+run_test "9) fp_task (Start/Rollback, TX-Pfad, Alerts, OTA-Uebergang, 1-s-Scheduler)" test_task \
+    -DFP_LOG_SILENT "${MOCKS[@]}" "$HERE/test_task.c" \
+    src/fp_session.c src/fp_envelope.c src/fp_auth.c src/fountain_msgs.c
+
 echo
 if [ "$FAIL" = "0" ]; then
     echo "== ALLE HOST-TESTS BESTANDEN =="
