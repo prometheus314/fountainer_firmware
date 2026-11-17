@@ -68,3 +68,10 @@ bash "$HERE/run_datapoints.sh"
 # Modultests: Druckszenarien, command,
 # network_config, pump_task — gegen Stubs/Mocks, eigener Runner.
 bash "$HERE/run_modules.sh"
+
+# Geraeteschicht (HAL, Sensoren, LED, CANopen-Task, Tabellen), Netzwerk
+# (lokaler Server, OTA, WLAN, Link-Qualitaet) und Komponenten (Events, Tasks,
+# Watchdog, Logging, Factory-Daten, Datenpunkt-NVS) — je eigener Runner.
+bash "$HERE/run_device.sh"
+bash "$HERE/run_network.sh"
+bash "$HERE/run_components.sh"
