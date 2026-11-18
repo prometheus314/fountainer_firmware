@@ -70,6 +70,8 @@ if [ "$RUN_TESTS" = 1 ]; then
     bash "$PROJECT_DIR/src/components/clientside_protocol/test/host/run_host_tests.sh"
     step "Host-Tests Logging-Erweiterungen (Wiederholungs-Unterdrueckung)"
     bash "$PROJECT_DIR/test/host/logging/run_logging.sh"
+    step "Tests der Build-/Fertigungswerkzeuge (tools/test_tools.py)"
+    (cd "$PROJECT_DIR" && "$PY" -B -m unittest tools/test_tools.py)
 fi
 
 # ---- 2. OTA-Image ------------------------------------------------------------
