@@ -12,6 +12,7 @@ Versionierung, Konventionen) stehen in [Development.md](Development.md).
 | gcc, make | Host-Tests unter `test/host/` |
 | cmake (>= 3.20), ninja, g++ (C++20) | Drucksimulator `simulator/` |
 | `libboost-system-dev libssl-dev nlohmann-json3-dev catch2` | Simulator (wie `fountainer_client_framework`) |
+| docker (optional) | nur fuer `tools/vendor_duktape.sh` (Duktape neu erzeugen) |
 
 Board: ESP32-S3-DevKitC-1 (16 MB Flash) oder die Fountainer-Platine, per
 USB angeschlossen (Konsole USB-Serial-JTAG).
@@ -21,6 +22,7 @@ USB angeschlossen (Konsole USB-Serial-JTAG).
 - ESP-IDF und `espressif/esp_websocket_client` laedt PlatformIO bzw. der
   IDF Component Manager beim ersten Build (`managed_components/`,
   git-ignoriert).
+- Duktape 2.7.0 ist eingecheckt (`src/components/scripting/duktape/`, MIT).
 - Der Simulator braucht `fountainer_client_framework` als Schwester-Checkout
   (`../fountainer_client_framework`, ueberschreibbar mit
   `-DFOUNTAINER_FRAMEWORK_DIR=...`).

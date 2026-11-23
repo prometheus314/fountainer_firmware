@@ -6,6 +6,10 @@ The software is provided "AS IS", without warranties or conditions of any kind;
 in no event shall the copyright holder be liable for any damages (see sections 7 and 8 of the license).
 "Melowsyne" and "Fountainer" are names of Melowsyne Unipessoal Lda; the license grants no trademark rights.
 
+Third-party components:
+- Duktape 2.7.0 (MIT), Copyright (c) 2013-present by Duktape authors,
+  vendored in src/components/scripting/duktape/ (see LICENSE.txt and AUTHORS.rst there).
+
 Build-time dependencies (not included in this repository, fetched by the build
 and linked into firmware images; see their own license files):
 - ESP-IDF 5.5 (Apache-2.0) incl. FreeRTOS (MIT), lwIP (BSD-3-Clause),

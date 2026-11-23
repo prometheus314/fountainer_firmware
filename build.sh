@@ -9,6 +9,7 @@
 #        pump_manager, link_score, log_ring, pressure_ring, co_core,
 #        datapoints, Modul-, Geraete-, Netzwerk- und Komponententests
 #      + Protokoll-Komponente: src/components/clientside_protocol/test/host
+#      + scripting (test/host/scripting) + web_ui (test/host/web_ui)
 #   2. OTA-Image (env esp32s3_ota, signiert) mit Versions-Guard -> binary/
 #   3. Devkit (nur wenn /dev/ttyACM0 vorhanden und nicht --no-hw):
 #        env esp32s3_test (-DFW_SELFTEST=1) flashen, On-Target-Selbsttest
