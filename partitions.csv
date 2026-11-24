@@ -17,3 +17,8 @@ logstore,   data, 0x40,     0xf20000, 0x20000,
 # NVS/logstore/App-Slots bleiben byteidentisch; die Firmware faellt ohne
 # diese Partition auf die einkompilierte Identitaet zurueck (factory_config).
 factory,    data, nvs,      0xf40000, 0x10000,
+# Script store tier 2 (DOKU/Scripting.md §1): two 32-K slots (header + body)
+# for the user script behind `factory` — same USB-only extension trick; the
+# firmware uses the NVS-blob tier (<= 4 kB) when this partition is missing
+# and migrates that script here on the first boot that finds the partition.
+script,     data, 0x41,     0xf50000, 0x10000,

@@ -52,6 +52,8 @@ typedef enum {
     LOG_MOD_APP    = 7,   /* legacy logging() facade (core/debug.c)      */
     LOG_MOD_IDF    = 8,   /* captured ESP-IDF logs (esp-tls, wifi, ...)  */
     LOG_MOD_CANOPEN = 9,  /* CANopen slave (canopen_task / co_core)      */
+    LOG_MOD_SCRIPT  = 10, /* scripting component (store / engine)       */
+    LOG_MOD_WEB     = 11, /* web_ui component (HTTP server, auth)       */
 } log_module_id_t;
 
 /* Event-IDs are stable (the server interprets them). */
@@ -124,6 +126,20 @@ typedef enum {
     LOG_EVT_CAN_EMCY,                 /* args: error code, error register   */
     LOG_EVT_CAN_DRIVER_ERROR,         /* args: esp_err, phase               */
     LOG_EVT_CAN_MASTER,               /* args: 1=master active, 0=lost      */
+
+    LOG_EVT_SCRIPT_SAVED = 1000,      /* args: size, crc                    */
+    LOG_EVT_SCRIPT_ACTIVATED,         /* args: size, crc                    */
+    LOG_EVT_SCRIPT_RESET,
+    LOG_EVT_SCRIPT_STOPPED,
+    LOG_EVT_SCRIPT_ERROR,             /* text: reason                       */
+    LOG_EVT_SCRIPT_STARTED,           /* args: size, arena free             */
+    LOG_EVT_SCRIPT_FAULT,             /* text: exception text of tick()/fatal */
+    LOG_EVT_SCRIPT_LOG,               /* text: script log() output          */
+    LOG_EVT_SCRIPT_ENGINE,            /* args: ticks, tick max ms, stack free, arena min free (exit) */
+
+    LOG_EVT_WEB_STARTED = 1100,       /* args: port                         */
+    LOG_EVT_WEB_STOPPED,              /* args: reason 0=disabled 1=wlan     */
+    LOG_EVT_WEB_AUTH_FAIL,            /* args: failures, 1=locked out       */
 } log_event_id_t;
 
 #define LOG_MAX_ARGS      4

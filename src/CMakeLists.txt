@@ -38,6 +38,7 @@ idf_component_register(
         canopen
         watchdog
         clientside_protocol
+        scripting
         esp_http_client
         esp_https_server
         esp_https_ota

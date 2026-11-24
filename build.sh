@@ -69,6 +69,8 @@ if [ "$RUN_TESTS" = 1 ]; then
     bash "$PROJECT_DIR/test/host/run.sh"
     step "Host-Tests Protokoll-Komponente (fp_auth Goldvektor, Session)"
     bash "$PROJECT_DIR/src/components/clientside_protocol/test/host/run_host_tests.sh"
+    step "Host-Tests Komponente scripting (Store, Kommandos, Script_*-Spiegel)"
+    bash "$PROJECT_DIR/test/host/scripting/run_scripting.sh"
     step "Host-Tests Logging-Erweiterungen (Wiederholungs-Unterdrueckung)"
     bash "$PROJECT_DIR/test/host/logging/run_logging.sh"
     step "Tests der Build-/Fertigungswerkzeuge (tools/test_tools.py)"

@@ -271,4 +271,35 @@ DP(   System_WD_Last_Channel,    U8,  RO, VOLATILE,   0, 0,       NAN,    NAN,  
 DP(   System_WD_Last_Checkpoint, U16, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )
 DP(   System_WD_Reboot_Count,    U8,  RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )
 
+/* --- Scripting (src/components/scripting, DOKU/Scripting.md) -----------------
+ * Script_Command is a COMMAND point (executed in task_com_apply_dp_write AFTER
+ * the batch, always reads 0): 1 = save the staged upload, 2 = activate the
+ * stored script, 3 = reset (stop + erase), 4 = stop without erasing. The web
+ * UI drives the very same point, so browser and protocol share one path.
+ * Script_State: 0 none, 1 stored, 2 active, 3 error, 4 stopped. */
+DP(   Script_Command,            U8,  RW, VOLATILE,   0, 0,       0.0f,   4.0f,   0     )
+DP(   Script_State,              ENUM, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )   /*@ map=script @*/
+DP(   Script_Size,               U16, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )   /*@ unit=B @*/
+DP(   Script_CRC,                U32, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )
+DP(   Script_Error,              STR, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )
+DP(   Script_Autostart,          BOOL, RW, NVS,      701, 0,       NAN,    NAN,    0     )   /*@ map=onoff @*/
+
+/* --- Web UI (src/components/web_ui, DOKU/WebUI.md): plain HTTP, port 80 ------
+ * Basic-Auth credentials. An EMPTY Web_Password refuses every request (403)
+ * until one is configured; an empty Web_User means "admin". Web_Enabled takes
+ * effect at runtime (server starts/stops on the write). */
+DP(   Web_Enabled,               BOOL, RW, NVS,      710, 1,       NAN,    NAN,    0     )   /*@ map=onoff @*/
+DP(   Web_User,                  STR, RW, NVS,      711, 0,       NAN,    NAN,    0     )
+DP(   Web_Password,              STR, RW, NVS,      712, 0,       NAN,    NAN,    0     )
+DP(   Web_Auth_Failures,         U32, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )
+
+/* --- Script engine statistics (script_runner, written after every tick):
+ * ticks since activation, longest tick, free / lowest free bytes of the
+ * Duktape arena, stack headroom of the script task (sizing, Messungen). */
+DP(   Script_Tick_Count,         U32, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )
+DP(   Script_Tick_Max_Ms,        U16, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )   /*@ unit=ms @*/
+DP(   Script_Mem_Free,           U32, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )   /*@ unit=B @*/
+DP(   Script_Mem_Min_Free,       U32, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )   /*@ unit=B @*/
+DP(   Script_Stack_Free,         U32, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )   /*@ unit=B @*/
+
 /* No #include guard on purpose: this file is meant to be included many times. */
