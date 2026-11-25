@@ -42,6 +42,9 @@ src/network/certs_gen.c
 src/main/build_info_gen.h
 src/main/build_info_static_gen.h
 
+# Web-UI-Seite als C-String (jeder Build neu erzeugt, tools/gen_web_pages.py)
+src/components/web_ui/src/web_pages_gen.c
+
 # Serienfertigung (serienfertigung.md §26): Build-Artefakte + Factory-Daten.
 # Secrets liegen ausserhalb des Repos (../DO_NOT_COMMIT/production_secrets);
 # diese Regeln sind Defense-in-Depth.

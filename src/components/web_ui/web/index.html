@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (c) 2026 Melowsyne Unipessoal Lda -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fountainer Script</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:16px;background:#f4f5f7;color:#222}
+h1{font-size:1.2rem;margin:0 0 12px}
+textarea{width:100%;box-sizing:border-box;height:60vh;font-family:ui-monospace,monospace;
+font-size:13px;padding:8px;border:1px solid #bbb;border-radius:4px;background:#fff}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+button{padding:8px 16px;border:1px solid #888;border-radius:4px;background:#fff;cursor:pointer}
+button:disabled{opacity:.5}
+#st{margin-top:10px;font-size:.9rem;color:#444}
+</style>
+</head>
+<body>
+<h1>Fountainer Script</h1>
+<textarea id="src" spellcheck="false" placeholder="function tick() { var p = dp.get('Fon_Current_Pressure'); ... }"></textarea>
+<div class="row">
+<button id="save">Speichern</button>
+<button id="act">Aktivieren</button>
+<button id="stop">Stoppen</button>
+<button id="rst">Zurücksetzen</button>
+</div>
+<div id="st">…</div>
+<script>
+const S=['kein Script','gespeichert','aktiv','Fehler','gestoppt'];
+const $=id=>document.getElementById(id);
+async function status(){
+ const r=await fetch('/api/status');
+ if(!r.ok){$('st').textContent='Status: HTTP '+r.status;return;}
+ const j=await r.json();
+ $('st').textContent='Zustand: '+(S[j.state]||j.state)+' · '+j.size+' / '+j.max+' Byte · CRC '+j.crc
+  +(j.state==2?' · Ticks '+j.ticks+' · max '+j.tick_max_ms+' ms · frei '+j.mem_free+' B':'')
+  +(j.error?' · Fehler: '+j.error:'');
+ if(j.state==2&&!window._t)window._t=setInterval(status,5000);
+ if(j.state!=2&&window._t){clearInterval(window._t);window._t=0;}
+}
+async function load(){
+ const r=await fetch('/api/script');
+ if(r.ok)$('src').value=await r.text();
+ await status();
+}
+async function post(u,b){
+ for(const x of document.querySelectorAll('button'))x.disabled=true;
+ try{
+  const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:b||''});
+  let j={};try{j=await r.json();}catch(e){}
+  if(!r.ok||j.ok===false)alert('Fehler: '+(j.error||('HTTP '+r.status)));
+ }finally{
+  for(const x of document.querySelectorAll('button'))x.disabled=false;
+  await status();
+ }
+}
+$('save').onclick=()=>post('/api/script',$('src').value);
+$('act').onclick=()=>post('/api/activate');
+$('stop').onclick=()=>post('/api/stop');
+$('rst').onclick=()=>{if(confirm('Script stoppen und löschen?'))post('/api/reset').then(()=>{$('src').value='';});};
+load();
+</script>
+</body>
+</html>
