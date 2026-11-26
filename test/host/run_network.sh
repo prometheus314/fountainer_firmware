@@ -36,6 +36,7 @@ INC=(-I "$HERE/mocks_network" -I "$HERE/mocks" -I "$HERE" -I "$ESP/src/selftest"
      -I "$ESP/src/components/pressure_history/include"
      -I "$ESP/src/components/clientside_protocol/include"
      -I "$ESP/src/components/factory_config/include"
+     -I "$ESP/src/components/scripting/include"
      -I "$ESP/src/components/task_manager/include")
 CFLAGS=(-Wall -Wextra -Wno-unused-variable -O1 -g -fsanitize=address,undefined -fsanitize=float-cast-overflow -DFW_SELFTEST=1 ${TCHECK_VERBOSE:+-DTCHECK_VERBOSE})
 MOCK=("$HERE/mocks_network/mock_net.c")

@@ -11,6 +11,9 @@
  *   5. Auth-Goldvektor (HMAC/SHA-256 ueber das Target-mbedTLS)
  *   6. HAL: Relais lesbar und AUS, Druckmessung liefert einen Wert
  *   7. Heap-Reserve nach der Initialisierung
+ *   8. Scripting-Store auf dem echten NVS (Roundtrip, Aktiv-Flag, Reset;
+ *      ein vorhandenes Script wird gesichert und wiederhergestellt)
+ *   9. Web-Auth (Base64, Basic-Auth, Lockout) mit der Target-libc
  */
 #if FW_SELFTEST
 
@@ -26,6 +29,10 @@
 #include "fp_auth.h"
 #include "hal.h"
 #include "pump_task.h"
+#include "scripting.h"
+#include "script_proto.h"
+#include "script_chunks.h"
+#include "web_auth.h"
 #include "build_info_static_gen.h"
 #include "debug.h"
 #include "esp_heap_caps.h"
@@ -215,13 +222,216 @@ static void suite_heap(void)
     TCHECK(largest > 32 * 1024, "groesster Block %u kB > 32 kB (TLS-Handshake)", (unsigned)(largest / 1024));
 }
 
+/* ---- 8. Scripting: Store + Duktape-Engine ------------------------------ */
+/* wait_state — bis zu ms Millisekunden auf einen Script_State warten (die
+ * Engine laeuft im eigenen Task; der Selbsttest blockt derweil). */
+static bool wait_state(script_state_t e, uint32_t ms)
+{
+    for (uint32_t t = 0; t < ms; t += 50) {
+        if (scripting_state_get() == e) return true;
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    return scripting_state_get() == e;
+}
+
+/* suite_scripting — script store and engine on the real storage.
+ *
+ * Saves and later restores a script the user may have stored. Covers: store
+ * round trip and CRC, activate/tick/stop, syntax error, missing tick(),
+ * run-time error, execution timeout, invalid command, chunked transfer
+ * (script_put / script_get) and the large-script storage tier.
+ * Blocks for several seconds (waits for engine state changes).
+ * Called by: selftest_run
+ * Calls: wait_state, scripting_*, script_store_*, script_proto_command
+ */
+static void suite_scripting(void)
+{
+    /* Vorhandenes Script + Aktiv-Flag sichern, damit der Test den Anwender-
+     * Zustand nicht zerstoert (Testfirmware laeuft auch auf einem
+     * provisionierten Devkit). */
+    char *acSaved = malloc(SCRIPT_MAX_BYTES + 1);          /* heap: 16 kB cap */
+    int nSaved = acSaved ? scripting_read(acSaved, SCRIPT_MAX_BYTES + 1) : -1;
+    script_meta_t stSaved;
+    script_store_meta_get(&stSaved);
+    const char *err = NULL;
+    printf("   script store tier: %s, max %u B\n",
+           script_store_has_partition() ? "partition" : "nvs", (unsigned)script_store_max_bytes());
+
+    TCHECK(scripting_command(SCRIPT_CMD_RESET, &err), "scripting reset (%s)", err ? err : "ok");
+    TCHECK(scripting_state_get() == SCRIPT_STATE_NONE && DP_REF(Script_Size) == 0, "Store leer");
+
+    /* Gutes Script: init() + tick() mit dp.get/log/now. */
+    const char *src = "var n = 0;\n"
+                      "function init() { log('selftest init ' + now()); }\n"
+                      "function tick() { n++; if (typeof dp.get('System_Uptime') !== 'number') throw new Error('type'); }\n";
+    TCHECK(scripting_save(src, strlen(src), &err), "save (%s)", err ? err : "ok");
+    TCHECK(DP_REF(Script_State) == SCRIPT_STATE_STORED, "Script_State STORED");
+    TCHECK(DP_REF(Script_CRC) == script_crc32(src, strlen(src)), "Script_CRC");
+    static char acBuf[256];
+    TCHECK(scripting_read(acBuf, sizeof acBuf) == (int)strlen(src) && !strcmp(acBuf, src),
+           "NVS-Roundtrip identisch");
+    TCHECK(scripting_command(SCRIPT_CMD_ACTIVATE, &err) && DP_REF(Script_State) == SCRIPT_STATE_ACTIVE,
+           "aktivieren: Engine gestartet (%s)", err ? err : "ok");
+    vTaskDelay(pdMS_TO_TICKS(SCRIPTING_TICK_MS + 400));
+    TCHECK(DP_REF(Script_Tick_Count) >= 1 && scripting_state_get() == SCRIPT_STATE_ACTIVE,
+           "tick() laeuft: %u Ticks, max %u ms, Arena frei %u B",
+           (unsigned)DP_REF(Script_Tick_Count), (unsigned)DP_REF(Script_Tick_Max_Ms),
+           (unsigned)DP_REF(Script_Mem_Free));
+    TCHECK(scripting_command(SCRIPT_CMD_STOP, &err) && DP_REF(Script_State) == SCRIPT_STATE_STOPPED,
+           "stoppen (Task beendet)");
+
+    /* Syntaxfehler -> ERROR mit Duktape-Text. */
+    const char *bad = "function tick( { }";
+    TCHECK(scripting_save(bad, strlen(bad), &err), "save Syntaxfehler-Script");
+    TCHECK(!scripting_command(SCRIPT_CMD_ACTIVATE, &err) && scripting_state_get() == SCRIPT_STATE_ERROR &&
+           err && strstr(err, "SyntaxError"), "Syntaxfehler erkannt: %s", err ? err : "-");
+
+    /* Kein tick() -> ERROR. */
+    const char *notick = "var x = 1;";
+    scripting_save(notick, strlen(notick), &err);
+    TCHECK(!scripting_command(SCRIPT_CMD_ACTIVATE, &err) && err && strstr(err, "tick()"),
+           "fehlendes tick(): %s", err ? err : "-");
+
+    /* Laufzeitfehler im tick(): Engine stoppt sich, Zustand ERROR. */
+    const char *rt = "function tick() { dp.set('Script_State', 1); }";
+    scripting_save(rt, strlen(rt), &err);
+    TCHECK(scripting_command(SCRIPT_CMD_ACTIVATE, &err), "Laufzeitfehler-Script startet");
+    TCHECK(wait_state(SCRIPT_STATE_ERROR, SCRIPTING_TICK_MS + 1500) &&
+           strstr(DP_REF(Script_Error), "not scriptable"),
+           "tick()-Exception -> ERROR: %s", DP_REF(Script_Error));
+
+    /* Endlosschleife -> Exec-Timeout (RangeError). */
+    const char *loop = "function tick() { while (true) {} }";
+    scripting_save(loop, strlen(loop), &err);
+    TCHECK(scripting_command(SCRIPT_CMD_ACTIVATE, &err), "Endlosschleifen-Script startet");
+    TCHECK(wait_state(SCRIPT_STATE_ERROR, SCRIPTING_TICK_MS + SCRIPTING_EXEC_TIMEOUT_MS + 2500) &&
+           strstr(DP_REF(Script_Error), "timeout"),
+           "Exec-Timeout -> ERROR: %s", DP_REF(Script_Error));
+
+    TCHECK(!scripting_command(7, &err) && err && !strcmp(err, "invalid_command"), "ungueltiges Kommando");
+    TCHECK(scripting_command(SCRIPT_CMD_RESET, &err) && DP_REF(Script_State) == SCRIPT_STATE_NONE, "reset");
+
+    /* Protokoll-Transfer: 1000-B-Script in 3 script_put-Chunks -> staged ->
+     * Script_Command 1 -> Store; script_get liefert dieselben Bytes. */
+    {
+        static char acBig[1000 + 1];
+        const char *head = "var n = 0;\nfunction tick() { n++; }\n/*";
+        size_t h = strlen(head);
+        memcpy(acBig, head, h);
+        for (size_t i = h; i < 1000; i++) acBig[i] = (char)('a' + (i * 7 + i / 13) % 26);
+        acBig[998] = '*'; acBig[999] = '/'; acBig[1000] = '\0';
+        uint32_t ulCrc = script_crc32(acBig, 1000);
+        bool bOk = true, bStaged = false;
+        for (uint16_t seq = 0; seq < 3 && bOk; seq++) {
+            char acB64[SCRIPT_CHUNK_B64 + 1];
+            script_chunks_get(acBig, 1000, seq, acB64, sizeof acB64);
+            cJSON *m = cJSON_CreateObject(), *r = cJSON_CreateObject();
+            cJSON_AddStringToObject(m, "command", "script_put");
+            cJSON_AddNumberToObject(m, "seq", seq);
+            cJSON_AddNumberToObject(m, "total", 3);
+            cJSON_AddNumberToObject(m, "size", 1000);
+            cJSON_AddNumberToObject(m, "crc", (double)ulCrc);
+            cJSON_AddStringToObject(m, "data", acB64);
+            bOk = script_proto_command("script_put", m, r) &&
+                  cJSON_IsString(cJSON_GetObjectItem(r, "status")) &&
+                  !strcmp(cJSON_GetObjectItem(r, "status")->valuestring, "applied");
+            bStaged = cJSON_IsTrue(cJSON_GetObjectItem(r, "staged"));
+            cJSON_Delete(m); cJSON_Delete(r);
+        }
+        TCHECK(bOk && bStaged, "script_put: 3 Chunks applied, letzter staged");
+        TCHECK(scripting_command(SCRIPT_CMD_SAVE, &err) && DP_REF(Script_Size) == 1000 && DP_REF(Script_CRC) == ulCrc,
+               "Script_Command 1 -> Store 1000 B (%s)", err ? err : "ok");
+        static char acGot[1000 + 1];
+        size_t n = 0; bOk = true;
+        for (uint16_t seq = 0; seq < 3 && bOk; seq++) {
+            cJSON *m = cJSON_CreateObject(), *r = cJSON_CreateObject();
+            cJSON_AddStringToObject(m, "command", "script_get");
+            cJSON_AddNumberToObject(m, "seq", seq);
+            bOk = script_proto_command("script_get", m, r);
+            const cJSON *d = cJSON_GetObjectItem(r, "data"), *t = cJSON_GetObjectItem(r, "total");
+            bOk = bOk && cJSON_IsString(d) && cJSON_IsNumber(t) && t->valuedouble == 3;
+            if (bOk) {
+                size_t k = script_b64_decode(d->valuestring, strlen(d->valuestring), (uint8_t *)acGot + n, 1000 - n);
+                bOk = k > 0; n += k;
+            }
+            cJSON_Delete(m); cJSON_Delete(r);
+        }
+        TCHECK(bOk && n == 1000 && !memcmp(acGot, acBig, 1000), "script_get: 3 Chunks -> identischer Body");
+        TCHECK(scripting_command(SCRIPT_CMD_RESET, &err), "reset nach Transfer");
+    }
+
+    /* Stufe 2: auf der Partition ein 6000-B-Script (NVS-Stufe: 4096 B)
+     * speichern, Slot-Wechsel durch zweites Save, Aktiv-Flag, Reset. */
+    {
+        size_t n = script_store_has_partition() ? 6000u : SCRIPT_NVS_MAX_BYTES;
+        char *big = malloc(n + 1);
+        TCHECK(big != NULL, "Puffer %u B", (unsigned)n);
+        if (big) {
+            const char *head = "function tick() {}\n/*";
+            size_t h = strlen(head);
+            memcpy(big, head, h);
+            for (size_t i = h; i < n; i++) big[i] = (char)('A' + (i % 26));
+            big[n - 2] = '*'; big[n - 1] = '/'; big[n] = '\0';
+            TCHECK(scripting_save(big, n, &err) && DP_REF(Script_Size) == n &&
+                   DP_REF(Script_CRC) == script_crc32(big, n), "save %u B (%s)", (unsigned)n, err ? err : "ok");
+            char *rb = malloc(n + 1);
+            TCHECK(rb && scripting_read(rb, n + 1) == (int)n && !memcmp(rb, big, n), "read-back identisch");
+            free(rb);
+            TCHECK(!scripting_save(big, script_store_max_bytes() + 1, &err) && err && !strcmp(err, "too_large"),
+                   "max+1 -> too_large");
+            big[h] = 'z';
+            TCHECK(scripting_save(big, n, &err) && DP_REF(Script_CRC) == script_crc32(big, n), "zweites Save (anderer Slot)");
+            script_meta_t m;
+            TCHECK(script_store_set_active(true, &m) && m.active && script_store_set_active(false, &m) && !m.active,
+                   "Aktiv-Flag setzen/loeschen");
+            TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == n && m.crc == script_crc32(big, n)),
+                   "Re-Init findet den Live-Slot");
+            scripting_init();
+            TCHECK(scripting_command(SCRIPT_CMD_RESET, &err) && DP_REF(Script_Size) == 0, "reset");
+            free(big);
+        }
+    }
+
+    if (nSaved > 0) {
+        script_meta_t m;
+        scripting_save(acSaved, (size_t)nSaved, &err);
+        if (stSaved.active) script_store_set_active(true, &m);
+        scripting_init();                      /* Ruhezustand aus der Meta neu ableiten */
+        TCHECK(DP_REF(Script_Size) == (uint16_t)nSaved, "Anwender-Script wiederhergestellt");
+    }
+    free(acSaved);
+}
+
+/* ---- 9. Web-Auth -------------------------------------------------------- */
+/* suite_web_auth — Base64 decoder, Basic-Auth check and the lockout counter
+ * with the target libc.
+ *
+ * Called by: selftest_run
+ */
+static void suite_web_auth(void)
+{
+    uint8_t out[32];
+    TCHECK(web_base64_decode("Zm9vYmFy", 8, out, sizeof out) == 6 && !memcmp(out, "foobar", 6),
+           "Base64 foobar");
+    TCHECK(web_base64_decode("Zm9", 3, out, sizeof out) == 0, "Base64 Laengenfehler");
+    TCHECK(web_auth_check("Basic YWRtaW46Zm91bnRhaW5lcg==", "admin", "fountainer"), "Basic-Auth ok");
+    TCHECK(!web_auth_check("Basic YWRtaW46Zm91bnRhaW5lcg==", "admin", "falsch"), "Basic-Auth falsch");
+    TCHECK(!web_auth_check("Basic YWRtaW46Zm91bnRhaW5lcg==", "admin", ""), "leeres Passwort sperrt");
+    web_lockout_t l;
+    web_lockout_init(&l);
+    bool bLocked = false;
+    for (unsigned i = 0; i < WEB_AUTH_MAX_FAILS; i++) bLocked = web_lockout_fail(&l, 1000);
+    TCHECK(bLocked && !web_lockout_allowed(&l, 1000), "Lockout nach %u Fehlversuchen", WEB_AUTH_MAX_FAILS);
+    TCHECK(web_lockout_allowed(&l, 1000 + WEB_AUTH_LOCK_MS), "Lockout laeuft ab");
+}
+
 /* selftest_run — run all suites once and print the greppable verdict.
  *
  * Prints "SELFTEST start", per failed check a "SELFTEST FAIL <file:line>"
  * line, the summary and finally "SELFTEST PASS" or "SELFTEST FAIL" (evaluated
  * by build.sh). Returns true when every check passed; a failure does not stop
  * the boot. Only compiled with FW_SELFTEST (selftest.h maps it to true else).
- * Called by: main_init (src/main/main.c), after command init and
+ * Called by: main_init (src/main/main.c), after command/scripting init and
  *            before CANopen/WLAN
  */
 bool selftest_run(void)
@@ -234,6 +444,8 @@ bool selftest_run(void)
     suite_auth();
     suite_hal();
     suite_heap();
+    suite_scripting();
+    suite_web_auth();
     int rc = tcheck_summary("total");
     printf(rc ? "SELFTEST FAIL\n" : "SELFTEST PASS\n");
     return rc == 0;

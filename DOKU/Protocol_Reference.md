@@ -64,6 +64,8 @@ Direction **C→S** = device to server. Auth column: *none*, *session*
 | `dp_write_result` (C→S) | none | `status`, `errors{name: code}` (`type_mismatch` / `out_of_range`), `readback{}`, optional `warning: "nvs_save_failed"` |
 | `command` (S→C) | **control** | `command`, `target_state`, `duration_steps` |
 | `command_result` (C→S) | none | `command`, `status` (`applied` / `rejected`), `error` (e.g. `unknown_command`, `auth_failed`), `error_detail`, `retry_after_s`, `readback{}` |
+| `command` = `script_put` (S→C) | **control** | `seq`, `total`, `size`, `crc`, `data` (Base64 ≤ 512 chars, 384 B per chunk) — chunked script upload, result adds `received` and `staged`; errors `seq_mismatch`, `crc_mismatch`, `chunk_size`, `too_large`, … ([Scripting.md §10](Scripting.md)) |
+| `command` = `script_get` (S→C) | **control** | `seq` — result adds `seq`, `total`, `size`, `crc`, `data`; error `no_script` |
 | `device_alert` (C→S) | none | `code`, `severity`, `datapoint`, `value`, `threshold`, `detail` — unsolicited |
 | `error_report` (C→S) | none | `status`, `active_faults[]`, `log[]` (declared; unused by the current client) |
 

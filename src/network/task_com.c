@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 
 #include "task_com.h"
+#include "scripting.h"
+#include "script_proto.h"
 #include "factory_config.h"
 #include "ota_task.h"
 #include "wlan_com.h"
@@ -145,13 +147,14 @@ static void cb_fill_snapshot(cJSON *dp_out, const cJSON *names, void *user)
  *
  * Reads command/target_state/duration_steps from the message. "link_fault" is
  * handled here (network-layer test command -> link_quality_test_poor_set);
+ * script_put / script_get go to script_proto_command (scripting component);
  * everything else is mapped by command_protocol_map and run by command_execute
  * (set_state On/Off/Auto/Manual, turn_on_duration, restart, reboot, wd_fault).
  * result_out gets status "applied", or "rejected" with error "unknown_command"
  * (not mappable) / "not_permitted" (device logic refused, e.g. latched fault).
  * No power_mgmt note (shared with the local maintenance session).
  * Called by: cb_on_command (cloud), local_protocol cb_local_on_command
- * Calls: command_protocol_map, command_execute, link_quality_test_poor_set
+ * Calls: script_proto_command, command_protocol_map, command_execute, link_quality_test_poor_set
  * Related: fp_session handle_command (wraps the result into command_result)
  */
 void task_com_apply_command(const cJSON *cmd_msg, cJSON *result_out)
@@ -176,6 +179,10 @@ void task_com_apply_command(const cJSON *cmd_msg, cJSON *result_out)
         cJSON_AddStringToObject(result_out, "status", "applied");
         return;
     }
+
+    /* Script transfer (scripting component): script_put chunks / script_get,
+     * same entry for cloud and local — the handler fills the result itself. */
+    if (script_proto_command(pstrCmd, cmd_msg, result_out)) return;
 
     command_t        stCmd;
     command_result_t stRes;
@@ -211,7 +218,7 @@ static void log_command_handle(uint8_t ucCmd);
 
 /* strip_u8 — remove a command point from the batch copy, return its value.
  *
- * Command points (Network_Save, Log_Command) are VOLATILE
+ * Command points (Network_Save, Log_Command, Script_Command) are VOLATILE
  * and live outside the NVS region; they are executed by task_com_apply_dp_write
  * instead of dp_write_batch. true when the key was present AND numeric.
  * A value outside 0..255 is delivered as 255 (no valid action of any command
@@ -267,11 +274,15 @@ void task_com_apply_dp_write(const cJSON *dp, cJSON *result_out)
         cJSON_AddStringToObject(pErrs0, "_", "missing_dp");
         return;
     }
-    uint8_t ucSave = 0, ucLogCmd = 0;
+    uint8_t ucSave = 0, ucLogCmd = 0, ucScriptCmd = 0;
     cJSON  *pBatch = cJSON_Duplicate(dp, true);
     strip_u8(pBatch, "Network_Save", &ucSave);           /* executed AFTER the batch */
     if (strip_u8(pBatch, "Log_Command", &ucLogCmd))      /* executed immediately */
         log_command_handle(ucLogCmd);
+    /* Script_Command (scripting component): executed AFTER the batch like
+     * Network_Save, so "Script_Autostart + Script_Command" in one message is
+     * consistent. A failed command rejects with its reason. */
+    const bool bScriptCmd = strip_u8(pBatch, "Script_Command", &ucScriptCmd);
 
     cJSON *pErrs = cJSON_CreateObject();
     bool bPersisted = true;
@@ -291,6 +302,14 @@ void task_com_apply_dp_write(const cJSON *dp, cJSON *result_out)
             return;
         }
         cJSON_AddNumberToObject(result_out, "network_save", ucSave);
+    }
+    if (bOk && bScriptCmd) {
+        const char *pstrErr = NULL;
+        if (!scripting_command(ucScriptCmd, &pstrErr)) {
+            reject(result_out, pErrs, pstrErr ? pstrErr : "script_failed");
+            return;
+        }
+        cJSON_AddNumberToObject(result_out, "script_command", ucScriptCmd);
     }
     if (bOk && cJSON_GetArraySize(pErrs) == 0) {
         uint8_t ucCount = (uint8_t)cJSON_GetArraySize(dp);

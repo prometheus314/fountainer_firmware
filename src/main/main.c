@@ -14,6 +14,8 @@
 #include "wlan_com.h"
 #include "task_com.h"
 #include "local_server.h"
+#include "scripting.h"
+#include "web_ui.h"
 #include "network_config.h"
 #include "link_quality.h"
 /* device */
@@ -253,6 +255,18 @@ static void glue_status_led(system_event_t eEvent, const void *pvData,
 {
     (void)pvData; (void)szSize;
     status_led_comm_active(eEvent == EVT_SESSION_READY);
+}
+
+/* glue_script_ota — hold the script engine while an OTA download runs
+ * (RAM for the TLS download; no activation meanwhile), release on failure.
+ * A successful OTA reboots anyway.
+ * Called by: event bus (EVT_OTA_STARTED, EVT_OTA_FAILED, EVT_OTA_REJECTED_UNSIGNED)
+ * Calls: scripting_ota_hold
+ */
+static void glue_script_ota(system_event_t eEvent, const void *pvData, size_t szSize)
+{
+    (void)pvData; (void)szSize;
+    scripting_ota_hold(eEvent == EVT_OTA_STARTED);
 }
 
 /* wire_core_hooks — dependency injection into the CORE layer (one place).
@@ -618,6 +632,9 @@ static bool main_init(void)
      * the Fon_* datapoints incl. the runtime-changeable sensor curve). */
     INIT_STEP(pump_task_init());
     INIT_STEP(command_init());
+    /* Scripting store + Script_* datapoints (engine follows later); before the
+     * selftest so its scripting suite hits the initialised module. */
+    INIT_STEP(scripting_init());
 
     /* On-Target-Selbsttest (nur env esp32s3_test, -DFW_SELFTEST=1): laeuft
      * VOR CANopen/WLAN, damit das Ergebnis deterministisch auf der Konsole
@@ -678,7 +695,15 @@ static bool main_init(void)
     /* Local WSS maintenance server (firmware_server.md): starts/stops with
      * the WLAN events; needs task_com's TLS getters (factory cert). */
     INIT_STEP(local_server_init() == ESP_OK);
+    /* Web UI (plain HTTP :80, Web_Enabled + WLAN gated; own httpd task). */
+    INIT_STEP(web_ui_init(wlan_com_connected_get()) == ESP_OK);
     INIT_STEP(tm_start_all() == ESP_OK);
+    /* Script engine: an active-marked script runs at boot only with
+     * Script_Autostart; OTA holds it (DOKU/Scripting.md). */
+    event_manager_subscribe(EVT_OTA_STARTED, glue_script_ota);
+    event_manager_subscribe(EVT_OTA_FAILED, glue_script_ota);
+    event_manager_subscribe(EVT_OTA_REJECTED_UNSIGNED, glue_script_ota);
+    scripting_autostart();
 
     /* App watchdog LAST (all heartbeat sources are running now): channels
      * from the project table, session progress via the injected hook, the

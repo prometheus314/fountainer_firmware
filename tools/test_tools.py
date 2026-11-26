@@ -460,7 +460,7 @@ class GenBuildInfo(TempTree):
 
 
 # ---------------------------------------------------------------------------
-# ensure_network_json.py (C-String-Einbettung)
+# ensure_network_json.py / gen_web_pages.py (C-String-Einbettung)
 # ---------------------------------------------------------------------------
 def c_unescape(literal):
     """Umkehrung von c_escape() der Generatoren."""
@@ -531,6 +531,46 @@ class EnsureNetworkJson(TempTree):
         self.assertNotIn("regeneriert", out)
         for name in ("network_json_gen.c", "certs_gen.c"):
             self.assertEqual(int((self.net / name).stat().st_mtime), 1000000000)
+
+
+class GenWebPages(TempTree):
+    """index.html -> web_pages_gen.c."""
+
+    HTML = '<html>\n<body class="a">Gr\u00fc\u00dfe \\ Ende</body>\n</html>\n'
+
+    def setUp(self):
+        """Web-Quelle in den Arbeitsbaum legen."""
+        super().setUp()
+        self.write("src/components/web_ui/web/index.html", self.HTML)
+        (self.fw / "src/components/web_ui/src").mkdir(parents=True)
+        self.dst = self.fw / "src/components/web_ui/src/web_pages_gen.c"
+
+    def check_output(self):
+        """Generierte Datei gegen die Quelle pruefen."""
+        text = self.dst.read_text(encoding="utf-8")
+        body = text[text.index("g_web_index_html[] =") :text.index("const unsigned")]
+        pieces = re.findall(r'^\s*"(.*)"[;]?$', body, flags=re.MULTILINE)
+        self.assertEqual(c_unescape("".join(pieces)), self.HTML)
+        length = int(re.search(r"g_web_index_html_len = (\d+)u;", text).group(1))
+        self.assertEqual(length, len(self.HTML.encode("utf-8")))
+
+    def test_standalone(self):
+        """Als Skript: Projektpfad aus dem Skriptort; unveraendert = kein Schreiben."""
+        script = self.copy_tool("gen_web_pages.py")
+        r = run_script(script)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("regeneriert", r.stdout)
+        self.check_output()
+        os.utime(self.dst, (1000000000, 1000000000))
+        r = run_script(script)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(int(self.dst.stat().st_mtime), 1000000000)
+
+    def test_scons_context(self):
+        """Im SCons-Kontext kommt der Projektpfad aus env."""
+        run_scons("gen_web_pages.py", FakeEnv(self.fw))
+        self.check_output()
 
 
 # ---------------------------------------------------------------------------

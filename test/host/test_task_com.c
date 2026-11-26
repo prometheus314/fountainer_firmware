@@ -4,16 +4,16 @@
  * Host test of src/network/task_com.c — the application side of the Fountain
  * protocol shared by the cloud session, the local maintenance session and the
  * CANopen SDO path:
- *   - task_com_apply_command: link_fault, command module,
+ *   - task_com_apply_command: link_fault, script transfer, command module,
  *     error codes, numeric argument handling
  *   - task_com_apply_dp_write against the REAL datapoint store: atomic batch,
- *     readback, EVT_DP_WRITTEN, the command points Network_Save / Log_Command
- *     (order, rejection, out-of-range values)
+ *     readback, EVT_DP_WRITTEN, the command points Network_Save / Log_Command /
+ *     Script_Command (order, rejection, out-of-range values)
  *   - task_com_fill_log_batch / _history_batch: wire format, clamps, byte
  *     budget (smaller on a POOR link), previous-boot variant
  *   - task_com_start: configuration, WLAN-gated one-time start of the protocol
  *     component, and the cloud callbacks registered in fp_config_t
- * Device, logging and protocol component are test doubles.
+ * Device, logging, scripting and protocol component are test doubles.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +33,8 @@
 #include "power_mgmt.h"
 #include "pressure_history.h"
 #include "pump_task.h"
+#include "script_proto.h"
+#include "scripting.h"
 #include "stubs_common.h"
 #include "task_com.h"
 #include "wlan_com.h"
@@ -60,6 +62,9 @@ static struct {
     int  power_notes;
     /* link_quality */
     int  poor_set_calls; uint32_t poor_set_s; bool poor;
+    /* script_proto / scripting */
+    int  script_proto_calls; int script_cmd_calls; uint8_t script_cmd; bool script_cmd_ret;
+    const char *script_err; uint16_t script_cmd_interval_seen;
     /* command module */
     int  map_calls; bool map_ret; char map_cmd[32]; char map_tgt[16]; bool map_tgt_null; uint32_t map_steps;
     int  exec_calls; bool exec_ret; bool exec_ok;
@@ -85,6 +90,22 @@ void power_mgmt_activity_note(void) { t.power_notes++; }
 void link_quality_test_poor_set(uint32_t s) { t.poor_set_calls++; t.poor_set_s = s; }
 bool link_quality_poor_get(void) { return t.poor; }
 
+bool script_proto_command(const char *cmd, const cJSON *msg, cJSON *result_out)
+{
+    (void)msg;
+    t.script_proto_calls++;
+    if (!cmd || (strcmp(cmd, "script_put") && strcmp(cmd, "script_get"))) return false;
+    cJSON_AddStringToObject(result_out, "status", "applied");
+    cJSON_AddNumberToObject(result_out, "received", 1);
+    return true;
+}
+bool scripting_command(uint8_t cmd, const char **err)
+{
+    t.script_cmd_calls++; t.script_cmd = cmd;
+    t.script_cmd_interval_seen = DP_REF(Fon_Report_Interval);
+    if (!t.script_cmd_ret && err) *err = t.script_err;
+    return t.script_cmd_ret;
+}
 bool command_protocol_map(const char *cmd, const char *tgt, uint32_t steps, command_t *out)
 {
     t.map_calls++;
@@ -169,7 +190,7 @@ static void alive_hook(void) { t.alive_calls++; }
 static void reset(void)
 {
     memset(&t, 0, sizeof t);
-    t.map_ret = true; t.exec_ret = true; t.exec_ok = true;
+    t.map_ret = true; t.exec_ret = true; t.exec_ok = true; t.script_cmd_ret = true;
     t.start_ret = true;
     stub_reset();
 }
@@ -225,13 +246,19 @@ static void test_apply_command(void)
     cJSON *r = cmd("{\"command\":\"link_fault\",\"duration_steps\":30}");
     TCHECK(t.poor_set_calls == 1 && t.poor_set_s == 30 && !strcmp(res_str(r, "status"), "applied"),
            "link_fault: forces POOR for duration_steps seconds");
-    TCHECK(t.map_calls == 0, "link_fault never reaches the device command module");
+    TCHECK(t.map_calls == 0 && t.script_proto_calls == 0, "link_fault never reaches the device command module");
     cJSON_Delete(r);
     r = cmd("{\"command\":\"link_fault\"}");
     TCHECK(t.poor_set_s == 60, "link_fault without duration: 60 s");
     cJSON_Delete(r);
     r = cmd("{\"command\":\"link_fault\",\"duration_steps\":0}");
     TCHECK(t.poor_set_s == 60, "link_fault with duration 0: 60 s");
+    cJSON_Delete(r);
+
+    reset();
+    r = cmd("{\"command\":\"script_put\",\"seq\":0,\"data\":\"x\"}");
+    TCHECK(t.script_proto_calls == 1 && t.map_calls == 0 && !strcmp(res_str(r, "status"), "applied") &&
+           cJSON_HasObjectItem(r, "received"), "script_put: handled by script_proto, result passed through");
     cJSON_Delete(r);
 
     reset();
@@ -419,6 +446,34 @@ static void test_apply_dp_write(void)
     r = wr("{\"Log_Command\":1,\"Fon_Report_Interval\":0}");
     TCHECK(t.clear_calls == 1 && !strcmp(res_str(r, "status"), "rejected"),
            "Log_Command runs even when the remaining batch is rejected (documented order)");
+    cJSON_Delete(r);
+
+    /* Script_Command: after the batch; failure reason forwarded. */
+    reset();
+    r = wr("{\"Fon_Report_Interval\":42,\"Script_Command\":2}");
+    TCHECK(t.script_cmd_calls == 1 && t.script_cmd == 2 && t.script_cmd_interval_seen == 42,
+           "Script_Command runs after the other points were applied");
+    TCHECK(!strcmp(res_str(r, "status"), "applied") &&
+           cJSON_GetNumberValue(cJSON_GetObjectItemCaseSensitive(r, "script_command")) == 2,
+           "result: applied + script_command 2");
+    cJSON_Delete(r);
+    reset();
+    t.script_cmd_ret = false; t.script_err = "no_upload";
+    r = wr("{\"Script_Command\":1}");
+    TCHECK(!strcmp(res_str(r, "status"), "rejected") && !strcmp(res_str(r, "error"), "no_upload"),
+           "failed Script_Command: rejected with the scripting error");
+    cJSON_Delete(r);
+    t.script_err = NULL;
+    r = wr("{\"Script_Command\":1}");
+    TCHECK(!strcmp(res_str(r, "error"), "script_failed"), "failed Script_Command without reason: script_failed");
+    cJSON_Delete(r);
+    reset();
+    r = wr("{\"Script_Command\":1,\"Fon_Report_Interval\":0}");
+    TCHECK(t.script_cmd_calls == 0, "rejected batch: Script_Command not executed");
+    cJSON_Delete(r);
+    reset();
+    r = wr("{\"Script_Command\":257}");
+    TCHECK(t.script_cmd_calls == 1 && t.script_cmd == 255, "Script_Command 257 does not alias command 1");
     cJSON_Delete(r);
 
     /* The caller's dp object is not modified (command points stripped from a copy). */
