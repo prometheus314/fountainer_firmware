@@ -23,6 +23,8 @@ darauf ankommt.
 | [Robustness.md](Robustness.md) | Watchdog-Kaskade, Link-Score und WLAN-Backoff, Trial-Reboot, Power-Management, Logging. |
 | [Development.md](Development.md) | Build-Skripte, Versionierung und Stale-Build-Falle, Release-Ablauf, Host-Tests, Konventionen. |
 | [Hardware.md](Hardware.md) | Pinbelegung, Drucksensor und Kalibrierung, Relais, AM2302, Flash-Layout. |
+| [Scripting.md](Scripting.md) | JavaScript-Scripting: Duktape, JS-API, Script-Store, `Script_Command`, Tests, Vendoring. |
+| [WebUI.md](WebUI.md) | Lokale HTTP-Seite (Port 80): Basic-Auth, Lockout, HTTP-API, Tests. |
 | [CANopen.md](CANopen.md) | CANopen-Slave: Objektverzeichnis (Datenpunkte ab 0x2000), PDOs, EMCY; EDS in [canopen/](canopen/). |
 
 ## Projektdokumente (Deutsch)
@@ -32,6 +34,7 @@ darauf ankommt.
 | [Projektuebersicht.md](Projektuebersicht.md) | Gesamtueberblick: Zweck, Architektur, Features, Build-/Deploy-Workflow, Ausblick. |
 | [Zertifikate.md](Zertifikate.md) | PKI (CA, Server, Geraete, OTA-Signatur), Ausstellen und Rotieren. |
 | [Haertetests_2026-07-10.md](Haertetests_2026-07-10.md) | Fehlerinjektion am echten Geraet: WLAN-Verlust, Stromausfall beim Update, manipuliertes Image. |
+| [Messungen_Scripting.md](Messungen_Scripting.md) | Speicher- und Lastmessungen zum Scripting. |
 
 ## Weitere Quellen im Repository
 

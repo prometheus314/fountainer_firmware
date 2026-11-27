@@ -13,7 +13,7 @@ pio run -e esp32s3 -t upload --upload-port /dev/ttyACM0   # nur flashen
 pio device monitor -b 115200
 ```
 
-Aenderungen an `partitions.csv` (z. B. `logstore`, `factory`)
+Aenderungen an `partitions.csv` (z. B. `logstore`, `factory`, `script`)
 gehen nur per USB, nicht per OTA. Pinbelegung und Kalibrierung:
 [Hardware.md](Hardware.md).
 
@@ -83,4 +83,6 @@ Firmware eine einkompilierte Labor-Identitaet. PKI: [Zertifikate.md](Zertifikate
 
 - **Wartungszugang:** WSS-Server auf Port 4443 (mTLS, gleiche CA), gleiches
   Protokoll wie zum Server; Gegenstueck ist der Wartungsclient im Server-Repo.
+- **Web-UI:** HTTP auf Port 80 mit Basic-Auth (`Web_User`/`Web_Password`),
+  Script bearbeiten und aktivieren: [WebUI.md](WebUI.md).
 - **CANopen:** optionaler Slave am CAN-Bus: [CANopen.md](CANopen.md).

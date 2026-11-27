@@ -47,14 +47,14 @@ graph LR
         style 25 fill:#85bbf0,stroke:#5d82a8,color:#000000
       end
 
-      34[("<div style='font-weight: bold'>NVS</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition nvs]</div><div style='font-size: 80%; margin-top:10px'>Persistente Datenpunkte<br />(Konfiguration, Netzwerk,<br />Backup).</div>")]
-      style 34 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      35[("<div style='font-weight: bold'>Flash-Log</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition logstore]</div><div style='font-size: 80%; margin-top:10px'>WARN+-Records, ueberstehen<br />Reboot und Stromausfall.</div>")]
-      style 35 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      36[("<div style='font-weight: bold'>Factory-Daten</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition factory]</div><div style='font-size: 80%; margin-top:10px'>Seriennummer, device_id,<br />Zertifikat/Key, HMAC-Key<br />(Serienfertigung).</div>")]
+      36[("<div style='font-weight: bold'>NVS</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition nvs]</div><div style='font-size: 80%; margin-top:10px'>Persistente Datenpunkte<br />(Konfiguration, Netzwerk,<br />Backup).</div>")]
       style 36 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      37[("<div style='font-weight: bold'>App-Slots</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partitionen]</div><div style='font-size: 80%; margin-top:10px'>A/B-Firmware-Slots<br />ota_0/ota_1 mit otadata.</div>")]
+      37[("<div style='font-weight: bold'>Flash-Log</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition logstore]</div><div style='font-size: 80%; margin-top:10px'>WARN+-Records, ueberstehen<br />Reboot und Stromausfall.</div>")]
       style 37 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      38[("<div style='font-weight: bold'>Factory-Daten</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition factory]</div><div style='font-size: 80%; margin-top:10px'>Seriennummer, device_id,<br />Zertifikat/Key, HMAC-Key<br />(Serienfertigung).</div>")]
+      style 38 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      40[("<div style='font-weight: bold'>App-Slots</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partitionen]</div><div style='font-size: 80%; margin-top:10px'>A/B-Firmware-Slots<br />ota_0/ota_1 mit otadata.</div>")]
+      style 40 fill:#438dd5,stroke:#2e6295,color:#ffffff
     end
 
     11-. "<div>Startet periodische Tasks</div><div style='font-size: 70%'></div>" .->12
@@ -73,12 +73,12 @@ graph LR
     24-. "<div>Gemeinsame Fuell-Callbacks</div><div style='font-size: 70%'></div>" .->22
     23-. "<div>Session, Telemetrie</div><div style='font-size: 70%'>[WSS :8443]</div>" .->3
     25-. "<div>Laedt Image</div><div style='font-size: 70%'>[HTTPS]</div>" .->3
-    25-. "<div>Schreibt, aktiviert</div><div style='font-size: 70%'></div>" .->37
+    25-. "<div>Schreibt, aktiviert</div><div style='font-size: 70%'></div>" .->40
     4-. "<div>Lokale Session</div><div style='font-size: 70%'>[WSS :4443]</div>" .->24
     21-. "<div>Net_*</div><div style='font-size: 70%'></div>" .->15
-    15-. "<div>Persistenz</div><div style='font-size: 70%'></div>" .->34
-    16-. "<div>WARN+</div><div style='font-size: 70%'></div>" .->35
-    17-. "<div>Liest</div><div style='font-size: 70%'></div>" .->36
+    15-. "<div>Persistenz</div><div style='font-size: 70%'></div>" .->36
+    16-. "<div>WARN+</div><div style='font-size: 70%'></div>" .->37
+    17-. "<div>Liest</div><div style='font-size: 70%'></div>" .->38
     18-. "<div>Sauberer Abbau vor Reboot</div><div style='font-size: 70%'></div>" .->19
 
   end

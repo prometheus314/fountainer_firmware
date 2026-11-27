@@ -4,6 +4,8 @@ graph LR
   subgraph diagram ["Container View: Fountainer-Geraet"]
     style diagram fill:#ffffff,stroke:#ffffff
 
+    1["<div style='font-weight: bold'>Betreiber</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Ueberwacht und steuert die<br />Pumpe ueber den Server;<br />pflegt Scripte ueber die<br />lokale Web-UI.</div>"]
+    style 1 fill:#08427b,stroke:#052e56,color:#ffffff
     3["<div style='font-weight: bold'>Fountainer-Server</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Geraeteserver (Cloud):<br />Protokoll v2.2, Telemetrie,<br />Steuerung, Logs, OTA-Images.</div>"]
     style 3 fill:#999999,stroke:#6b6b6b,color:#ffffff
     4["<div style='font-weight: bold'>Wartungsclient</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Lokale Session<br />(local_maintenance_client.py)<br />im selben Netz wie das<br />Geraet.</div>"]
@@ -22,22 +24,33 @@ graph LR
 
       10["<div style='font-weight: bold'>Firmware-Anwendung</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, ESP-IDF 5.5, FreeRTOS]</div><div style='font-size: 80%; margin-top:10px'>Tasks fuer Regelung, Messung,<br />Kommunikation, Logging und<br />Ueberwachung.</div>"]
       style 10 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      34[("<div style='font-weight: bold'>NVS</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition nvs]</div><div style='font-size: 80%; margin-top:10px'>Persistente Datenpunkte<br />(Konfiguration, Netzwerk,<br />Backup).</div>")]
+      34["<div style='font-weight: bold'>Web-UI</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, esp_http_server (web_ui)]</div><div style='font-size: 80%; margin-top:10px'>HTTP-Seite :80 mit<br />Basic-Auth: Script<br />bearbeiten, aktivieren,<br />zuruecksetzen.</div>"]
       style 34 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      35[("<div style='font-weight: bold'>Flash-Log</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition logstore]</div><div style='font-size: 80%; margin-top:10px'>WARN+-Records, ueberstehen<br />Reboot und Stromausfall.</div>")]
+      35["<div style='font-weight: bold'>Script-Engine</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, Duktape 2.7 (scripting)]</div><div style='font-size: 80%; margin-top:10px'>Benutzer-Script in<br />JavaScript, eigene Task mit<br />statischer Arena und<br />Zeitlimit.</div>"]
       style 35 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      36[("<div style='font-weight: bold'>Factory-Daten</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition factory]</div><div style='font-size: 80%; margin-top:10px'>Seriennummer, device_id,<br />Zertifikat/Key, HMAC-Key<br />(Serienfertigung).</div>")]
+      36[("<div style='font-weight: bold'>NVS</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition nvs]</div><div style='font-size: 80%; margin-top:10px'>Persistente Datenpunkte<br />(Konfiguration, Netzwerk,<br />Backup).</div>")]
       style 36 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      37[("<div style='font-weight: bold'>App-Slots</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partitionen]</div><div style='font-size: 80%; margin-top:10px'>A/B-Firmware-Slots<br />ota_0/ota_1 mit otadata.</div>")]
+      37[("<div style='font-weight: bold'>Flash-Log</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition logstore]</div><div style='font-size: 80%; margin-top:10px'>WARN+-Records, ueberstehen<br />Reboot und Stromausfall.</div>")]
       style 37 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      38[("<div style='font-weight: bold'>Factory-Daten</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition factory]</div><div style='font-size: 80%; margin-top:10px'>Seriennummer, device_id,<br />Zertifikat/Key, HMAC-Key<br />(Serienfertigung).</div>")]
+      style 38 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      39[("<div style='font-weight: bold'>Script-Speicher</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition script]</div><div style='font-size: 80%; margin-top:10px'>Zwei Slots fuer das<br />Benutzer-Script.</div>")]
+      style 39 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      40[("<div style='font-weight: bold'>App-Slots</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partitionen]</div><div style='font-size: 80%; margin-top:10px'>A/B-Firmware-Slots<br />ota_0/ota_1 mit otadata.</div>")]
+      style 40 fill:#438dd5,stroke:#2e6295,color:#ffffff
     end
 
+    1-. "<div>Ueberwacht und steuert</div><div style='font-size: 70%'>[Admin-Web]</div>" .->3
     10-. "<div>Protokoll v2.2, OTA-Download</div><div style='font-size: 70%'>[WSS :8443, HTTPS]</div>" .->3
     4-. "<div>Lokale Session</div><div style='font-size: 70%'>[WSS :4443]</div>" .->10
-    10-. "<div>Persistiert Datenpunkte</div><div style='font-size: 70%'></div>" .->34
-    10-. "<div>Schreibt WARN+-Records</div><div style='font-size: 70%'></div>" .->35
-    10-. "<div>Liest Identitaet beim Boot</div><div style='font-size: 70%'></div>" .->36
-    10-. "<div>Schreibt Update in inaktiven<br />Slot</div><div style='font-size: 70%'></div>" .->37
+    1-. "<div>Bedient</div><div style='font-size: 70%'>[HTTP :80]</div>" .->34
+    34-. "<div>Speichern / Aktivieren /<br />Zuruecksetzen</div><div style='font-size: 70%'>[Script_Command]</div>" .->35
+    35-. "<div>dp.get / dp.set / log</div><div style='font-size: 70%'>[Datenpunkt-API]</div>" .->10
+    35-. "<div>Liest/schreibt Script</div><div style='font-size: 70%'></div>" .->39
+    10-. "<div>Persistiert Datenpunkte</div><div style='font-size: 70%'></div>" .->36
+    10-. "<div>Schreibt WARN+-Records</div><div style='font-size: 70%'></div>" .->37
+    10-. "<div>Liest Identitaet beim Boot</div><div style='font-size: 70%'></div>" .->38
+    10-. "<div>Schreibt Update in inaktiven<br />Slot</div><div style='font-size: 70%'></div>" .->40
     10-. "<div>Schaltet</div><div style='font-size: 70%'>[SSR]</div>" .->5
     10-. "<div>Liest</div><div style='font-size: 70%'>[I2C]</div>" .->6
     10-. "<div>Liest</div><div style='font-size: 70%'>[1-Wire]</div>" .->7

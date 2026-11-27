@@ -11,7 +11,7 @@ dem ESP32-S3. Gegenstelle ist der
 - Druckregelung der Pumpe mit Trockenlauf-, Ueberdruck- und Sensorfehler-Schutz
 - Verschluesselte Server-Anbindung (WSS, mTLS, HMAC-signierte Steuernachrichten)
 - Signierte OTA-Updates mit zwei App-Slots
-- Lokaler Wartungszugang (WSS, mTLS) und CANopen-Slave
+- JavaScript-Scripte (Duktape), lokale Web-UI, lokaler Wartungszugang, CANopen
 - Logging mit Flash-Log, 1-Hz-Druckhistorie, Watchdog mit gestufter Wiederherstellung
 
 ## Hardware Requirements
@@ -67,7 +67,7 @@ Signierschluessel), `esp32s3_test` (Selbsttest). Tests: [DOKU/TESTS.md](DOKU/TES
 ESP-IDF/FreeRTOS-Anwendung in `src/`: `main` (Start, Verdrahtung), `core` und
 `device` (Regelschleife `pump_task`, Zustandsautomat, HAL), `network` (WLAN,
 Protokoll, OTA, lokaler Server), `components` (Datenpunkte, Events, Logging,
-Watchdog, Protokoll-Client, CANopen). Diagramme (C4) und
+Watchdog, Protokoll-Client, CANopen, Scripting, Web-UI). Diagramme (C4) und
 Einstiegspunkte: [DOKU/architecture](DOKU/architecture),
 [DOKU/ORIENTIERUNG.md](DOKU/ORIENTIERUNG.md).
 
@@ -77,6 +77,7 @@ Einstiegspunkte: [DOKU/architecture](DOKU/architecture),
 |---|---|
 | WLAN, WSS + mTLS zum Server | Datenpunkte, Kommandos, Logs, OTA ([Protokoll](DOKU/Protocol_Reference.md)) |
 | Lokaler WSS-Server, Port 4443 | Wartungszugang im LAN |
+| HTTP, Port 80 | Web-UI ([WebUI](DOKU/WebUI.md)) |
 | CAN (TWAI), Standard 250 kbit/s, Node-ID 3 | CANopen-Slave ([CANopen](DOKU/CANopen.md)) |
 | USB-Serial-JTAG / UART0, 115200 Baud | Konsole, Flashen |
 
@@ -91,6 +92,7 @@ Einstiegspunkte: [DOKU/architecture](DOKU/architecture),
 | `ota_0` / `ota_1` | 0x20000 / 0x7A0000 | je 7,5 MiB | App-Slots |
 | `logstore` | 0xF20000 | 128 KiB | Flash-Log |
 | `factory` | 0xF40000 | 64 KiB | Factory-Daten (Identitaet, Schluessel) |
+| `script` | 0xF50000 | 64 KiB | Script-Speicher |
 
 ## Versioning
 
@@ -100,8 +102,8 @@ Details: [DOKU/Development.md](DOKU/Development.md).
 
 ## Licence
 
-Apache License 2.0, siehe [LICENSE](LICENSE). Drittkomponenten und
-Namensrechte: [NOTICE](NOTICE).
+Apache License 2.0, siehe [LICENSE](LICENSE). Drittkomponenten (u. a. Duktape,
+MIT) und Namensrechte: [NOTICE](NOTICE).
 
 ## Maintainers
 

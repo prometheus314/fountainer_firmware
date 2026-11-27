@@ -45,8 +45,21 @@ graph LR
         style 33 fill:#85bbf0,stroke:#5d82a8,color:#000000
       end
 
+      34["<div style='font-weight: bold'>Web-UI</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, esp_http_server (web_ui)]</div><div style='font-size: 80%; margin-top:10px'>HTTP-Seite :80 mit<br />Basic-Auth: Script<br />bearbeiten, aktivieren,<br />zuruecksetzen.</div>"]
+      style 34 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      35["<div style='font-weight: bold'>Script-Engine</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, Duktape 2.7 (scripting)]</div><div style='font-size: 80%; margin-top:10px'>Benutzer-Script in<br />JavaScript, eigene Task mit<br />statischer Arena und<br />Zeitlimit.</div>"]
+      style 35 fill:#438dd5,stroke:#2e6295,color:#ffffff
     end
 
+    30-. "<div>Reboot</div><div style='font-size: 70%'></div>" .->18
+    31-. "<div>Objektverzeichnis 0x2000+</div><div style='font-size: 70%'></div>" .->15
+    8-. "<div>SDO/PDO, NMT</div><div style='font-size: 70%'>[TWAI]</div>" .->31
+    29-. "<div>SSR</div><div style='font-size: 70%'></div>" .->5
+    29-. "<div>I2C</div><div style='font-size: 70%'></div>" .->6
+    29-. "<div>1-Wire</div><div style='font-size: 70%'></div>" .->7
+    35-. "<div>dp.get / dp.set</div><div style='font-size: 70%'></div>" .->15
+    33-. "<div>Szenarien</div><div style='font-size: 70%'></div>" .->27
+    34-. "<div>Speichern / Aktivieren /<br />Zuruecksetzen</div><div style='font-size: 70%'>[Script_Command]</div>" .->35
     12-. "<div>200 ms</div><div style='font-size: 70%'></div>" .->26
     12-. "<div>5 s</div><div style='font-size: 70%'></div>" .->28
     12-. "<div>10 ms</div><div style='font-size: 70%'></div>" .->31
@@ -58,12 +71,5 @@ graph LR
     28-. "<div>AM2302</div><div style='font-size: 70%'></div>" .->29
     28-. "<div>Ambient_*</div><div style='font-size: 70%'></div>" .->15
     30-. "<div>set_state, restart</div><div style='font-size: 70%'></div>" .->26
-    30-. "<div>Reboot</div><div style='font-size: 70%'></div>" .->18
-    31-. "<div>Objektverzeichnis 0x2000+</div><div style='font-size: 70%'></div>" .->15
-    8-. "<div>SDO/PDO, NMT</div><div style='font-size: 70%'>[TWAI]</div>" .->31
-    29-. "<div>SSR</div><div style='font-size: 70%'></div>" .->5
-    29-. "<div>I2C</div><div style='font-size: 70%'></div>" .->6
-    29-. "<div>1-Wire</div><div style='font-size: 70%'></div>" .->7
-    33-. "<div>Szenarien</div><div style='font-size: 70%'></div>" .->27
 
   end

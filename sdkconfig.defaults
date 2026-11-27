@@ -73,7 +73,7 @@ CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
 # --- RAM-Freiraum -----------------------------------------------------------
 # Die generierten sdkconfig.esp32s3* sind git-ignored; Aenderungen gehoeren
 # HIERHER (vor dem Build die generierten Dateien loeschen, damit sie neu
-# entstehen). Jede Zeile einzeln am Devkit gemessen.
+# entstehen). Jede Zeile einzeln am Devkit gemessen (DOKU/Messungen_Scripting.md).
 # -Os statt -Og: kleinerer IRAM-Code -> mehr DRAM-Heap, ~25 % weniger Flash.
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 # WLAN-Code/RX-Pfad NICHT ins IRAM (je ~15 KB SRAM zurueck an den Heap);

@@ -56,7 +56,7 @@ the generated `sdkconfig.esp32s3*` files are git-ignored and are only
 regenerated from the defaults when they do not exist yet. After changing
 `sdkconfig.defaults`, delete the generated files (`rm sdkconfig.esp32s3*`) or
 the build keeps the stale values. RAM-relevant settings chosen for the
-no-PSRAM board: `-Os`, Wi-Fi code and RX
+no-PSRAM board (see `DOKU/Messungen_Scripting.md`): `-Os`, Wi-Fi code and RX
 path not in IRAM, 6 static / 16 dynamic RX and 16 TX Wi-Fi buffers, IPv6 and
 SoftAP disabled, main-task stack 8192 (freed after `app_main` returns).
 
@@ -137,8 +137,28 @@ Component sections (one directory and one runner per component, all called
 from `build.sh` step 1):
 
 ```bash
+test/host/scripting/run_scripting.sh   # script_store, chunk assembler, scripting core (runner mock), script_put/get
+                                       # protocol, real Duktape engine + JS API, examples/scripts/*.js in the engine
 test/host/logging/run_logging.sh       # log_repeat (repeat suppression)
+test/host/web_ui/run_web_ui.sh         # web_auth: Base64, Basic-Auth, lockout
 ```
+
+- `test/host/scripting/` brings its own `mocks/nvs.h` (in-memory key/blob
+  store with failure injection) so the store sees real round trips and
+  "reboots"; the core test links the real `datapoints.c` and a runner mock
+  (the FreeRTOS task is target-only). `test_script_engine` compiles the
+  vendored `duktape.c` for the host (cached object in the build dir) and runs
+  real scripts against a budgeted `multi_heap` mock; `test_script_examples`
+  runs every file in `examples/scripts/` through that engine (1500 ticks),
+  so a broken example fails the build. `test_script_chunks`/`test_script_proto`
+  cover the `script_put`/`script_get` transfer (DOKU/Scripting.md §10);
+  `mocks/esp_partition.h` is an in-memory NOR flash (erase → 0xFF, writes
+  clear bits only) for the partition tier of `script_store`.
+- Duktape itself is vendored: `tools/vendor_duktape.sh <duktape-2.7.0.tar.xz>`
+  regenerates `src/components/scripting/duktape/` (needs docker for the
+  Python-2 tooling). Never edit the generated files by hand.
+- `test/host/web_ui/` tests the pure `web_auth.c`; the httpd routes are
+  checked on the target with `curl` ([WebUI.md](WebUI.md) §4).
 
 ## 6. Conventions
 
@@ -152,5 +172,5 @@ test/host/logging/run_logging.sh       # log_repeat (repeat suppression)
 - Reboots go through `system_reboot_deferred` only (clean Wi-Fi teardown is
   wired as the pre-reboot hook).
 - All own source files start with the SPDX header
-  (`SPDX-License-Identifier: Apache-2.0` + copyright line); generated
-  `*_gen.*` files keep their own headers.
+  (`SPDX-License-Identifier: Apache-2.0` + copyright line); vendored Duktape
+  and generated `*_gen.*` files keep their own headers.

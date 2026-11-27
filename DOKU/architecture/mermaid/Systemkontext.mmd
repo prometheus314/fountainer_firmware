@@ -4,6 +4,8 @@ graph LR
   subgraph diagram ["System Context View: Fountainer-Geraet"]
     style diagram fill:#ffffff,stroke:#ffffff
 
+    1["<div style='font-weight: bold'>Betreiber</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Ueberwacht und steuert die<br />Pumpe ueber den Server;<br />pflegt Scripte ueber die<br />lokale Web-UI.</div>"]
+    style 1 fill:#08427b,stroke:#052e56,color:#ffffff
     2["<div style='font-weight: bold'>Servicetechniker</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Diagnose und Wartung vor Ort<br />(USB, lokaler<br />Wartungszugang).</div>"]
     style 2 fill:#08427b,stroke:#052e56,color:#ffffff
     3["<div style='font-weight: bold'>Fountainer-Server</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Geraeteserver (Cloud):<br />Protokoll v2.2, Telemetrie,<br />Steuerung, Logs, OTA-Images.</div>"]
@@ -21,6 +23,8 @@ graph LR
     9["<div style='font-weight: bold'>Fountainer-Geraet</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>ESP32-S3 mit Firmware:<br />druckgeregelte<br />Pumpensteuerung mit<br />Fernwartung.</div>"]
     style 9 fill:#1168bd,stroke:#0b4884,color:#ffffff
 
+    1-. "<div>Ueberwacht und steuert</div><div style='font-size: 70%'>[Admin-Web]</div>" .->3
+    1-. "<div>Pflegt Scripte</div><div style='font-size: 70%'>[HTTP :80]</div>" .->9
     2-. "<div>Benutzt</div><div style='font-size: 70%'></div>" .->4
     2-. "<div>Flasht, liest Konsole</div><div style='font-size: 70%'>[USB]</div>" .->9
     9-. "<div>Verbindet sich, Telemetrie,<br />Logs, OTA</div><div style='font-size: 70%'>[WSS :8443 (mTLS + HMAC), HTTPS]</div>" .->3

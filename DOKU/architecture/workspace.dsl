@@ -4,7 +4,7 @@
 workspace "Fountainer Firmware" "C4-Modell der ESP32-S3-Firmware des Fountainer-Geraets (aus dem Code abgeleitet)." {
 
     model {
-        betreiber = person "Betreiber" "Ueberwacht und steuert die Pumpe ueber den Server."
+        betreiber = person "Betreiber" "Ueberwacht und steuert die Pumpe ueber den Server; pflegt Scripte ueber die lokale Web-UI."
         techniker = person "Servicetechniker" "Diagnose und Wartung vor Ort (USB, lokaler Wartungszugang)."
 
         server = softwareSystem "Fountainer-Server" "Geraeteserver (Cloud): Protokoll v2.2, Telemetrie, Steuerung, Logs, OTA-Images." "Extern"
@@ -45,15 +45,19 @@ workspace "Fountainer Firmware" "C4-Modell der ESP32-S3-Firmware des Fountainer-
                 selftest = component "selftest" "On-Target-Selbsttest (nur Test-Image, FW_SELFTEST)." "src/selftest"
             }
 
+            webui = container "Web-UI" "HTTP-Seite :80 mit Basic-Auth: Script bearbeiten, aktivieren, zuruecksetzen." "C, esp_http_server (web_ui)"
+            script = container "Script-Engine" "Benutzer-Script in JavaScript, eigene Task mit statischer Arena und Zeitlimit." "C, Duktape 2.7 (scripting)"
 
             nvs = container "NVS" "Persistente Datenpunkte (Konfiguration, Netzwerk, Backup)." "Flash-Partition nvs" "Datenbank"
             logstore = container "Flash-Log" "WARN+-Records, ueberstehen Reboot und Stromausfall." "Flash-Partition logstore" "Datenbank"
             factorynvs = container "Factory-Daten" "Seriennummer, device_id, Zertifikat/Key, HMAC-Key (Serienfertigung)." "Flash-Partition factory" "Datenbank"
+            scriptpart = container "Script-Speicher" "Zwei Slots fuer das Benutzer-Script." "Flash-Partition script" "Datenbank"
             otaslots = container "App-Slots" "A/B-Firmware-Slots ota_0/ota_1 mit otadata." "Flash-Partitionen" "Datenbank"
         }
 
         // Systemkontext
         betreiber -> server "Ueberwacht und steuert" "Admin-Web"
+        betreiber -> geraet "Pflegt Scripte" "HTTP :80"
         techniker -> wartung "Benutzt"
         techniker -> geraet "Flasht, liest Konsole" "USB"
         geraet -> server "Verbindet sich, Telemetrie, Logs, OTA" "WSS :8443 (mTLS + HMAC), HTTPS"
@@ -66,6 +70,10 @@ workspace "Fountainer Firmware" "C4-Modell der ESP32-S3-Firmware des Fountainer-
         // Container
         fw -> server "Protokoll v2.2, OTA-Download" "WSS :8443, HTTPS"
         wartung -> fw "Lokale Session" "WSS :4443"
+        betreiber -> webui "Bedient" "HTTP :80"
+        webui -> script "Speichern / Aktivieren / Zuruecksetzen" "Script_Command"
+        script -> fw "dp.get / dp.set / log" "Datenpunkt-API"
+        script -> scriptpart "Liest/schreibt Script"
         fw -> nvs "Persistiert Datenpunkte"
         fw -> logstore "Schreibt WARN+-Records"
         fw -> factorynvs "Liest Identitaet beim Boot"
@@ -119,6 +127,7 @@ workspace "Fountainer Firmware" "C4-Modell der ESP32-S3-Firmware des Fountainer-
         hal -> pumpe "SSR"
         hal -> drucksensor "I2C"
         hal -> klima "1-Wire"
+        script -> dps "dp.get / dp.set"
         selftest -> pumpmgr "Szenarien"
     }
 
@@ -144,9 +153,9 @@ workspace "Fountainer Firmware" "C4-Modell der ESP32-S3-Firmware des Fountainer-
 
         component fw "Komponenten-Geraetelogik" {
             include taskmgr pumptask pumpmgr measure hal cmd canopen hist dps events core selftest
-            include pumpe drucksensor klima canbus
+            include script webui pumpe drucksensor klima canbus
             autolayout lr
-            description "Firmware-Anwendung, Teil 2: Regelung, Messung, Kommandos und CANopen."
+            description "Firmware-Anwendung, Teil 2: Regelung, Messung, Kommandos, CANopen und Anbindung der Script-Engine."
         }
 
         styles {

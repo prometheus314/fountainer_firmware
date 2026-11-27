@@ -26,13 +26,15 @@ laeuft gegen Mocks (`test/host/mocks/`) und Stubs.
 bash test/host/run.sh                                                  # Pumpe, Link, Ringe, CANopen, Datenpunkte, Module, Geraeteschicht, Netzwerk, Komponenten
 bash src/components/clientside_protocol/test/host/run_host_tests.sh   # HMAC-Goldvektor, Envelope, Auth, Nachrichten, Session, Speichermangel
 python3 -B -m unittest tools/test_tools.py                             # Build- und Fertigungswerkzeuge
+bash test/host/scripting/run_scripting.sh                              # Script-Store, Chunks, Duktape, examples/scripts/*.js
+bash test/host/web_ui/run_web_ui.sh                                    # Base64, Basic-Auth, Lockout
 bash test/host/logging/run_logging.sh                                  # Wiederholungs-Unterdrueckung
 ```
 
 Binaries landen unter `$FOUNTAINER_BUILD_DIR/fw_host` (Default
 `~/.cache/fountainer_build`) bzw. `$TMPDIR`. Einzelheiten zu den Testfaellen:
 [`test/host/README.md`](../test/host/README.md),
-[Development.md](Development.md) §5.
+[Development.md](Development.md) §5, Scripting-Tests in [Scripting.md](Scripting.md).
 
 ## Selbsttest auf dem Geraet
 
@@ -40,7 +42,8 @@ Binaries landen unter `$FOUNTAINER_BUILD_DIR/fw_host` (Default
 eingebaut. Er laeuft beim Boot vor CANopen/WLAN und prueft u. a.
 Struktur-Invarianten, die Druckszenarien gegen den echten Zustandsautomaten,
 Datenpunkt-Grenzen, Log-/Druckring, den HMAC-Goldvektor mit mbedTLS,
-HAL-Proben und die Heap-Reserve. Ausgabe als
+HAL-Proben, Heap-Reserve, Scripting (Store auf der echten Partition, Engine)
+und Web-Auth. Ausgabe als
 `SELFTEST ...`-Zeilen; ausgewertet von `tools/selftest_monitor.py`:
 
 ```bash
@@ -67,5 +70,8 @@ Benutzung gegen ein Devkit: [`simulator/README.md`](../simulator/README.md).
 
 ## Tests auf Hardware (manuell)
 
+- Pumpenszenarien als Script auf dem Geraet: `examples/scripts/pump_scenarios.js`
+  ([Scripting.md](Scripting.md)).
 - Fehlerinjektion (WLAN-Verlust, Stromausfall waehrend Update, manipuliertes
   Image): Protokoll in [Haertetests_2026-07-10.md](Haertetests_2026-07-10.md).
+- Speicher- und Lastmessungen: [Messungen_Scripting.md](Messungen_Scripting.md).

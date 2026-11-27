@@ -10,11 +10,12 @@ Wegweiser fuer Einsteiger. Architekturbilder: [README](../README.md#architektur)
 | `src/device/` | Pumpenlogik (`pump_manager` rein, `pump_task`), Messung, `command`, `hal`, AM2302, Status-LEDs, CANopen-Bindung |
 | `src/network/` | WLAN, Protokoll-Anbindung `task_com`, OTA, `network_config`, Link-Score, `local_server/` (WSS :4443) |
 | `src/core/` | Reboot-Pfad, Debug-Ausgabe, Power-Management, `data_store` |
-| `src/components/` | wiederverwendbare Komponenten ohne Pumpenwissen: `datapoints`, `clientside_protocol`, `event_manager`, `task_manager`, `logging`, `watchdog`, `canopen`, `pressure_history`, `factory_config` |
+| `src/components/` | wiederverwendbare Komponenten ohne Pumpenwissen: `datapoints`, `clientside_protocol`, `event_manager`, `task_manager`, `logging`, `watchdog`, `canopen`, `pressure_history`, `factory_config`, `scripting`, `web_ui` |
 | `src/selftest/` | On-Target-Selbsttest (nur `esp32s3_test`) |
 | `test/host/` | Host-Tests mit Mocks und Stubs |
 | `simulator/` | Drucksimulator (C++) |
-| `tools/` | PlatformIO-Pre/Post-Skripte, Serienfertigung |
+| `tools/` | PlatformIO-Pre/Post-Skripte, Serienfertigung, Vendoring |
+| `examples/scripts/` | Beispiel-Scripte (JavaScript), werden im Host-Test ausgefuehrt |
 | `DOKU/` | Dokumentation; `Entwurf/` enthaelt historische Entwurfsdokumente, auf die Code-Kommentare verweisen |
 
 ## Schichten
@@ -39,7 +40,9 @@ ueber injizierte Callbacks und Tabellen: `fp_config_t` (Protokoll),
 | `ota` | 4 | – | bei Bedarf | Download und Pruefung |
 | `main_monitor` | 3 | 0 | 5 s | System-Datenpunkte |
 | `local_worker` | 3 | – | Queue | lokaler WSS-Server |
+| `httpd` (Web-UI) | 3 | – | Anfrage | HTTP :80 |
 | `log_flash` | 2 | – | Queue | Flash-Log schreiben |
+| `script` | 2 | 0 | 1 s | Benutzer-Script (Duktape), nur wenn aktiv |
 
 Periodische Tasks stehen in `src/main/task_table.c`, die Ueberwachungskanaele
 in `src/main/watchdog_table.c`.
@@ -71,7 +74,7 @@ in `src/main/watchdog_table.c`.
 3. Server-Seite und [Protocol_Reference.md](Protocol_Reference.md) nachziehen.
 
 Fuer einfache Aktionen reicht oft ein Kommando-Datenpunkt (wie
-`Fon_Pump_Command`), der dann auch ueber CANopen erreichbar ist.
+`Fon_Pump_Command`), der dann auch ueber CANopen und Scripte erreichbar ist.
 
 ### Neue periodische Aufgabe
 
@@ -92,5 +95,5 @@ Immer ueber `system_reboot_deferred()` (sauberer WLAN-Abbau).
 
 Protokoll [Protocol_Reference.md](Protocol_Reference.md) · Robustheit
 [Robustness.md](Robustness.md) · Hardware [Hardware.md](Hardware.md) ·
-Gesamtueberblick
+Scripting [Scripting.md](Scripting.md) · Gesamtueberblick
 [Projektuebersicht.md](Projektuebersicht.md).
