@@ -16,24 +16,26 @@ dem ESP32-S3. Gegenstelle ist der
 
 ## Hardware Requirements
 
-ESP32-S3-DevKitC-1 (16 MB Flash) oder die Fountainer-Platine (24 V, HW2.x),
-Drucksensor 0-5 V ueber ADS1115 (I2C), Solid-State-Relais fuer die Pumpe,
-optional AM2302 (DevKit) bzw. CAN-Transceiver TJA1051 (Platine).
+Zielhardware ist die Fountainer-24-V-Platine aus dem Projekt
+[fountainer_hw_24v](https://github.com/prometheus314/fountainer_hw_24v)
+(ESP32-S3 mit 16 MB Flash, Hutschienengehaeuse): Drucksensor 0-5 V ueber
+ADS1115 (I2C), Pumpenausgang ueber Solid-State-Relais, CAN-Transceiver
+TJA1051, zwei Status-LEDs. Zum Entwickeln und fuer den Selbsttest laeuft die
+Firmware auch auf einem ESP32-S3-DevKitC-1 (16 MB Flash).
 Details: [DOKU/Hardware.md](DOKU/Hardware.md).
 
 ## Pin Configuration
 
-| Funktion | DevKitC-1 | Platine HW2.x |
+| Funktion | 24-V-Platine (HW2.x) | DevKitC-1 |
 |---|---|---|
-| Pumpenrelais (SSR, LEDC-PWM) | GPIO 5 | GPIO 7 |
-| I2C SDA / SCL (ADS1115) | GPIO 8 / 7 | GPIO 17 / 18 |
-| AM2302 Daten | GPIO 4 | – |
-| CAN TX / RX / Silent | – | GPIO 5 / 4 / 21 |
-| Status-LED rot / gruen | – | GPIO 15 / 16 |
-| Konsole | USB-Serial-JTAG | UART0, GPIO 43 / 44 |
+| Pumpenrelais (SSR, LEDC-PWM) | GPIO 7 | GPIO 5 |
+| I2C SDA / SCL (ADS1115) | GPIO 17 / 18 | GPIO 8 / 7 |
+| CAN TX / RX / Silent | GPIO 5 / 4 / 21 | – |
+| Status-LED rot / gruen | GPIO 15 / 16 | – |
+| Konsole | UART0, GPIO 43 / 44 | USB-Serial-JTAG |
 
-Definiert in `src/device/hal.h`; die Platine wird zur Laufzeit ueber `hw_rev`
-aus den Factory-Daten gewaehlt.
+Definiert in `src/device/hal.c`; die Pinbelegung wird zur Laufzeit ueber
+`hw_rev` aus den Factory-Daten gewaehlt (`HW2...` = Platine, sonst DevKit).
 
 ## Software Requirements
 
