@@ -58,3 +58,13 @@ binary/
 
 # Ad-hoc packaging (do not version)
 /fountainer.tar.gz
+
+# Never commit certificates or keys
+*.pem
+*.crt
+*.cer
+*.key
+*.der
+*.p12
+*.pfx
+*.csr
