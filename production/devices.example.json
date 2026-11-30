@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "defaults": {
+    "server_host": "server.example.com",
+    "server_port": 8443,
+    "server_path": "/ws",
+    "hw_revision": "HW1.0",
+    "secrets_root": "../DO_NOT_COMMIT/production_secrets"
+  },
+  "devices": [
+    {
+      "record_id": 0,
+      "serial": "FNT-000001",
+      "serial_u64": "0x00464E5400000001",
+      "device_id": "fnt-000001",
+      "hw_revision": "HW1.0",
+      "server": {
+        "host": "server.example.com",
+        "port": 8443
+      },
+      "security": {
+        "client_cert": "FNT-000001/client_v2.crt",
+        "client_key": "FNT-000001/client_v2.key",
+        "hmac_key": "FNT-000001/hmac.key",
+        "hmac_key_id": "1",
+        "bearer_token": "<random-token>"
+      },
+      "manufacturing": {
+        "batch": "2026-08-T",
+        "status": "allocated",
+        "created": "2026-08-13",
+        "firmware_version": "4.34.0",
+        "build_version": 1786653331024,
+        "note": "example record"
+      }
+    }
+  ]
+}

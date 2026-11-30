@@ -65,7 +65,8 @@ python3 tools/verify_device.py  --serial FNT-XXXXXX --port /dev/ttyUSB0
 python3 tools/register_server_devices.py --serial FNT-XXXXXX
 ```
 
-The device list is in `production/devices.json`, the secrets are kept
+The device list is in `production/devices.json` (git-ignored, it carries the
+bearer tokens; template: `production/devices.example.json`), the secrets are kept
 outside the repository. Serial numbers are never reused, existing entries
 never overwritten. Without a factory partition the firmware uses a
 compiled-in lab identity. PKI: [Certificates.md](Certificates.md).
