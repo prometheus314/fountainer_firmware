@@ -1,5 +1,7 @@
 # Fountainer Firmware
 
+> AI-assisted project: code, tests and documentation were developed with the help of AI tools.
+
 [![CI](https://github.com/prometheus314/fountainer_firmware/actions/workflows/ci.yml/badge.svg)](https://github.com/prometheus314/fountainer_firmware/actions/workflows/ci.yml)
 
 ## Project Overview

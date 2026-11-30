@@ -20,6 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: No certificates or keys in the repository
+        run: |
+          if git ls-files | grep -E -i '\.(pem|crt|cer|key|der|p12|pfx|csr|jks)$'; then exit 1; fi
+          if git grep -I -l -E 'MII[A-Za-z0-9+/]{50}' -- .; then exit 1; fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
