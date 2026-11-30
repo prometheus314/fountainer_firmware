@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
 #
-# Host tests (gcc, no ESP-IDF, no device) and the firmware build with
-# PlatformIO. The build uses the committed provisioning example and no
-# signing key, so the image is unsigned and only proves that the tree builds.
+# Firmware build with PlatformIO, then the host tests (gcc, no device). The
+# host tests compile cJSON and mbedTLS from the ESP-IDF package that the
+# build installs, so both run in one job. The build uses the committed
+# provisioning example and no signing key: the image is unsigned and only
+# proves that the tree builds.
 name: CI
 
 on:
@@ -13,20 +15,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  host-tests:
-    name: Host tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc libcjson-dev libmbedtls-dev python3
-      - name: Host tests and tool tests
-        run: PY=python3 bash build.sh --no-fw --no-hw --no-sim
-
-  firmware:
-    name: Firmware build
+  build-and-test:
+    name: Build and host tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +29,7 @@ jobs:
           key: platformio-${{ hashFiles('platformio.ini') }}
       - name: Install PlatformIO
         run: pip install platformio
-      - name: Build
+      - name: Build firmware
         run: pio run -e esp32s3_ota
       - name: Embedded version matches version.txt
         run: |
@@ -47,6 +37,8 @@ jobs:
           got=$(dd if=.pio/build/esp32s3_ota/firmware.bin bs=1 skip=48 count=32 2>/dev/null | tr -d '\0')
           echo "version.txt=$want image=$got"
           test "$want" = "$got"
+      - name: Host tests and tool tests
+        run: PY=python bash build.sh --no-fw --no-hw --no-sim
       - uses: actions/upload-artifact@v4
         with:
           name: firmware-unsigned

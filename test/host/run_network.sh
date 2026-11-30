@@ -18,8 +18,8 @@
 #   test_wlan_com           credentials, addressing, reconnect backoff, teardown
 # Mocks: test/host/mocks_network (searched first) on top of test/host/mocks;
 # shared stubs: test/host/stubs_common.c. Check macro: src/selftest/tcheck.h.
-# cJSON and mbedTLS (HMAC-SHA256/Base64 only) are built from the PlatformIO
-# ESP-IDF package, the same way as src/components/clientside_protocol/test/host.
+# cJSON and mbedTLS (HMAC-SHA256/Base64 only) come from the PlatformIO ESP-IDF
+# package or, without it, from the system packages (see below).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ESP="$(cd "$HERE/../.." && pwd)"
@@ -40,25 +40,25 @@ INC=(-I "$HERE/mocks_network" -I "$HERE/mocks" -I "$HERE" -I "$ESP/src/selftest"
 CFLAGS=(-Wall -Wextra -Wno-unused-variable -O1 -g -fsanitize=address,undefined -fsanitize=float-cast-overflow -DFW_SELFTEST=1 ${TCHECK_VERBOSE:+-DTCHECK_VERBOSE})
 MOCK=("$HERE/mocks_network/mock_net.c")
 
-# cJSON + mbedTLS from the PlatformIO ESP-IDF package (one source for headers
-# and code; mixing toolchain headers with a system libmbedcrypto silently
-# yields wrong hashes).
+# cJSON + mbedTLS: from the PlatformIO ESP-IDF package if it is installed (one
+# source for headers and code; mixing toolchain headers with a system
+# libmbedcrypto silently yields wrong hashes), otherwise the system packages
+# libcjson-dev / libmbedtls-dev (headers and library from the same package).
 PIO_PKGS="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}/packages"
 CJDIR=""
 for d in "$PIO_PKGS"/framework-espidf*/components/json/cJSON; do
     [ -f "$d/cJSON.c" ] && CJDIR="$d" && break
 done
-[ -n "$CJDIR" ] || { echo "ERROR: cJSON source not found (ESP-IDF 5.5.x installed?)" >&2; exit 1; }
 MBROOT=""
 for d in "$PIO_PKGS"/framework-espidf*/components/mbedtls/mbedtls; do
     [ -f "$d/library/sha256.c" ] && MBROOT="$d" && break
 done
-[ -n "$MBROOT" ] || MBROOT="$(find "$PIO_PKGS" -type d -path '*mbedtls/repo' 2>/dev/null | head -1)"
-[ -n "$MBROOT" ] || { echo "ERROR: mbedTLS source not found in the toolchain" >&2; exit 1; }
+[ -n "$MBROOT" ] || MBROOT="$(find "$PIO_PKGS" -type d -path '*mbedtls/repo' 2>/dev/null | head -1 || true)"
 
-MBDIR="$OUTDIR/net_mbedtls"
-mkdir -p "$MBDIR"
-cat > "$MBDIR/mini_mbedtls_config.h" <<'CFG'
+if [ -n "$CJDIR" ] && [ -n "$MBROOT" ]; then
+    MBDIR="$OUTDIR/net_mbedtls"
+    mkdir -p "$MBDIR"
+    cat > "$MBDIR/mini_mbedtls_config.h" <<'CFG'
 #ifndef MBEDTLS_MINI_CONFIG_H
 #define MBEDTLS_MINI_CONFIG_H
 #define MBEDTLS_MD_C
@@ -68,14 +68,22 @@ cat > "$MBDIR/mini_mbedtls_config.h" <<'CFG'
 #define MBEDTLS_ERROR_C
 #endif
 CFG
-MBINC=(-I"$MBROOT/include" "-DMBEDTLS_CONFIG_FILE=\"$MBDIR/mini_mbedtls_config.h\"")
-MB_OBJS=()
-for u in md sha256 base64 platform_util constant_time; do
-    gcc "${MBINC[@]}" -c "$MBROOT/library/$u.c" -o "$MBDIR/$u.o"
-    MB_OBJS+=("$MBDIR/$u.o")
-done
-INC+=(-I"$CJDIR" "${MBINC[@]}")
-CJSON=("$CJDIR/cJSON.c")
+    MBINC=(-I"$MBROOT/include" "-DMBEDTLS_CONFIG_FILE=\"$MBDIR/mini_mbedtls_config.h\"")
+    MB_OBJS=()
+    for u in md sha256 base64 platform_util constant_time; do
+        gcc "${MBINC[@]}" -c "$MBROOT/library/$u.c" -o "$MBDIR/$u.o"
+        MB_OBJS+=("$MBDIR/$u.o")
+    done
+    INC+=(-I"$CJDIR" "${MBINC[@]}")
+    CJSON=("$CJDIR/cJSON.c")
+elif [ -f /usr/include/cjson/cJSON.h ] && [ -f /usr/include/mbedtls/md.h ]; then
+    INC+=(-I/usr/include/cjson)
+    CJSON=(-lcjson)
+    MB_OBJS=(-lmbedcrypto)
+else
+    echo "ERROR: neither the ESP-IDF sources (cJSON, mbedTLS) nor libcjson-dev/libmbedtls-dev found" >&2
+    exit 1
+fi
 FP="$ESP/src/components/clientside_protocol/src"
 FP_SESSION=("$FP/fp_session.c" "$FP/fp_envelope.c" "$FP/fp_auth.c" "$FP/fountain_msgs.c")
 DP=("$ESP/src/components/datapoints/datapoints.c")

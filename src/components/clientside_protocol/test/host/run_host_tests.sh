@@ -35,12 +35,12 @@ CJSON_SRC=()
 MB_OBJS=()
 LIBS=()
 
+PIO_PKGS="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}/packages"
 if [ "${USE_SYSTEM:-0}" = "1" ]; then
     echo "== Mode: system dev packages (libcjson-dev / libmbedtls-dev) =="
     INC+=(-I/usr/include/cjson)
     LIBS=(-lcjson -lmbedcrypto)
 else
-    PIO_PKGS="${PLATFORMIO_CORE_DIR:-$HOME/.platformio}/packages"
     # Find cJSON in an installed IDF. Note: since IDF 6 there is no
     # components/json any more - the project is pinned to IDF 5.5.x
     # (platformio.ini: espressif32@6.13.0 -> framework-espidf@3.5xxxx),
@@ -49,7 +49,7 @@ else
     for d in "$PIO_PKGS"/framework-espidf*/components/json/cJSON; do
         [ -f "$d/cJSON.c" ] && CJDIR="$d" && break
     done
-    MBROOT="$(find "$PIO_PKGS" -type d -path '*mbedtls/repo' 2>/dev/null | head -1)"
+    MBROOT="$(find "$PIO_PKGS" -type d -path '*mbedtls/repo' 2>/dev/null | head -1 || true)"
     [ -n "$CJDIR" ] || { echo "ERROR: cJSON source not found in any framework-espidf* (IDF 5.5.x installed?)" >&2; exit 1; }
     [ -n "$MBROOT" ]        || { echo "ERROR: mbedTLS source not found in the toolchain." >&2; exit 1; }
     echo "== Mode: toolchain sources =="
