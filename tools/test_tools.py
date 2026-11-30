@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
-"""test_tools.py — Tests der Werkzeuge in tools/ (stdlib unittest).
+"""test_tools.py — tests of the tools in tools/ (stdlib unittest).
 
     ~/.platformio/penv/bin/python -B -m unittest -v tools/test_tools.py
     python3 -B tools/test_tools.py
 
-Kein Netz, kein Geraet, kein Server: jeder Test arbeitet in einem eigenen
-Temp-Verzeichnis. Skripte, die beim Import sofort laufen (PlatformIO-Pre-
-Skripte), werden dorthin kopiert und als Prozess gestartet oder mit einer
-nachgebildeten SCons-Umgebung ausgefuehrt; die uebrigen werden importiert und
-ihre Pfad-Konstanten auf das Temp-Verzeichnis umgebogen. Serielle Schnittstelle,
-esptool und der NVS-Generator sind durch Attrappen ersetzt. Tests, die ein
-optionales Werkzeug brauchen (openssl, espsecure, NVS-Generator der
-PlatformIO-Umgebung), werden uebersprungen, wenn es fehlt.
+No network, no device, no server: every test works in its own temp
+directory. Scripts that run immediately on import (PlatformIO pre-scripts)
+are copied there and started as a process or executed with a mocked SCons
+environment; the others are imported and their path constants redirected to
+the temp directory. The serial port, esptool and the NVS generator are
+replaced by fakes. Tests that need an optional tool (openssl, espsecure, the
+NVS generator of the PlatformIO environment) are skipped when it is missing.
 
--B verhindert, dass der Lauf ein __pycache__ neben den Quellen ablegt.
+-B keeps the run from leaving a __pycache__ next to the sources.
 """
 import configparser
 import contextlib
@@ -42,8 +41,8 @@ PENV_PY = Path.home() / ".platformio" / "penv" / "bin" / "python"
 ESPSECURE = Path.home() / ".platformio" / "packages" / "tool-esptoolpy" / "espsecure.py"
 
 GOOD_DEF = """\
-/* Testkatalog */
-// DP( Auskommentiert, U8, RW, NVS, 9, 0, 0, 1, 0 )
+/* test catalog */
+// DP( Commented_Out, U8, RW, NVS, 9, 0, 0, 1, 0 )
 DP(   Device_SW_Version,     STR,  RO, STATIC,   0, 0,     NAN,   NAN,   0     )
 DP(   Fon_Current_Pressure,  F32,  RO, VOLATILE, 0, 0,     0.0f,  10.0f, 0.01f )   /*@ unit=bar dec=2 @*/
 DP(   Fon_Min_Pressure,      F32,  RW, NVS,      1, 2.0f,  0.5f,  9.0f,  0     )   /*@ unit=bar dec=1 @*/
@@ -56,10 +55,10 @@ TS_LINES = ("CreationTime", "CreationDate", "ModificationTime", "ModificationDat
 
 
 def load_tool(name):
-    """Werkzeugmodul aus tools/ unter eigenem Namen frisch laden."""
+    """Freshly load a tool module from tools/ under its own name."""
     spec = importlib.util.spec_from_file_location(f"fnt_tool_{name}", TOOLS / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
-    sys.path.insert(0, str(TOOLS))          # build_device importiert gen_factory_nvs
+    sys.path.insert(0, str(TOOLS))          # build_device imports gen_factory_nvs
     try:
         spec.loader.exec_module(mod)
     finally:
@@ -68,7 +67,7 @@ def load_tool(name):
 
 
 def run_script(path, *args, env=None):
-    """Skript als eigenen Prozess starten (ohne Bytecode-Cache)."""
+    """Start the script as a separate process (without bytecode cache)."""
     full_env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     for key in ("PIOENV", "FOUNTAINER_BUILD_VERSION", "FOUNTAINER_BUILD_PROFILE"):
         full_env.pop(key, None)
@@ -78,29 +77,29 @@ def run_script(path, *args, env=None):
 
 
 class FakeNode:
-    """SCons-Knoten: nur get_abspath()."""
+    """SCons node: only get_abspath()."""
 
     def __init__(self, path):
         self._path = str(path)
 
     def get_abspath(self):
-        """Absoluter Pfad des Knotens."""
+        """Absolute path of the node."""
         return self._path
 
 
 class FakePlatform:
-    """PlatformIO-Plattform: liefert das Paketverzeichnis."""
+    """PlatformIO platform: returns the package directory."""
 
     def __init__(self, package_dir):
         self._dir = str(package_dir)
 
     def get_package_dir(self, name):
-        """Verzeichnis des Pakets (hier fuer jedes Paket dasselbe)."""
+        """Directory of the package (here the same for every package)."""
         return self._dir
 
 
 class FakeEnv(dict):
-    """SCons-Environment der PlatformIO-Skripte: env[...], PioPlatform(),
+    """SCons environment of the PlatformIO scripts: env[...], PioPlatform(),
     AddPostAction()."""
 
     def __init__(self, project_dir, pioenv="esp32s3", package_dir=None):
@@ -109,17 +108,17 @@ class FakeEnv(dict):
         self.post_actions = []
 
     def PioPlatform(self):
-        """Plattform-Objekt mit get_package_dir()."""
+        """Platform object with get_package_dir()."""
         return FakePlatform(self.package_dir)
 
     def AddPostAction(self, target, action):
-        """Post-Action nur merken."""
+        """Only record the post-action."""
         self.post_actions.append((target, action))
 
 
 def run_scons(script, env):
-    """Skript so ausfuehren, wie SCons es tut: exec() ohne __file__, mit
-    Import() und env im Namensraum. Liefert (Namensraum, Ausgabe)."""
+    """Run the script the way SCons does: exec() without __file__, with
+    Import() and env in the namespace. Returns (namespace, output)."""
     source = (TOOLS / script).read_text(encoding="utf-8")
     scope = {"Import": lambda *names: None, "env": env, "__name__": "scons_script"}
     out = io.StringIO()
@@ -129,7 +128,7 @@ def run_scons(script, env):
 
 
 def call_main(mod, argv):
-    """mod.main() mit gesetztem sys.argv; liefert (Rueckgabe oder Exit-Code, Ausgabe)."""
+    """mod.main() with sys.argv set; returns (return value or exit code, output)."""
     out = io.StringIO()
     with mock.patch.object(sys, "argv", [mod.__name__] + [str(a) for a in argv]), \
          contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
@@ -141,11 +140,11 @@ def call_main(mod, argv):
 
 
 class TempTree(unittest.TestCase):
-    """Basisklasse: Arbeitsbaum <tmp>/ws/fw (fw = Firmware-Root, ws nimmt die
-    Schwester-Checkouts auf)."""
+    """Base class: work tree <tmp>/ws/fw (fw = firmware root, ws holds the
+    sibling checkouts)."""
 
     def setUp(self):
-        """Temp-Verzeichnis anlegen."""
+        """Create the temp directory."""
         self._tmp = tempfile.TemporaryDirectory(prefix="fnt_tools_test_")
         self.addCleanup(self._tmp.cleanup)
         self.ws = Path(self._tmp.name) / "ws"
@@ -153,13 +152,13 @@ class TempTree(unittest.TestCase):
         (self.fw / "tools").mkdir(parents=True)
 
     def copy_tool(self, name):
-        """Werkzeug in den Arbeitsbaum kopieren; liefert den Pfad."""
+        """Copy the tool into the work tree; returns the path."""
         dst = self.fw / "tools" / name
         shutil.copyfile(TOOLS / name, dst)
         return dst
 
     def write(self, rel, text):
-        """Datei relativ zum Firmware-Root schreiben."""
+        """Write a file relative to the firmware root."""
         path = self.fw / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
@@ -170,32 +169,32 @@ class TempTree(unittest.TestCase):
 # lint_datapoints.py
 # ---------------------------------------------------------------------------
 class LintDatapoints(TempTree):
-    """Regeln L1/L3/L4/L5 und der Meta-Export."""
+    """Rules L1/L3/L4/L5 and the meta export."""
 
     DEF = "src/components/datapoints/dp_list.def"
 
     def lint(self, text):
-        """Katalog schreiben und den Linter als Prozess laufen lassen."""
+        """Write the catalog and run the linter as a process."""
         self.write(self.DEF, text)
         return run_script(self.copy_tool("lint_datapoints.py"))
 
     def assert_rejected(self, line, fragment):
-        """Guter Katalog plus eine fehlerhafte Zeile: Exit 1 mit passender Meldung."""
+        """Good catalog plus one faulty line: exit 1 with a matching message."""
         r = self.lint(GOOD_DEF + line + "\n")
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("LINT ERROR", r.stderr)
         self.assertIn(fragment, r.stderr)
 
     def test_good_catalog_passes(self):
-        """Gueltiger Katalog: Exit 0, Zusammenfassung, Export uebersprungen."""
+        """Valid catalog: exit 0, summary, export skipped."""
         r = self.lint(GOOD_DEF)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("7 datapoints (4 NVS", r.stdout)
         self.assertIn("meta export skipped", r.stdout)
 
     def test_meta_export(self):
-        """Mit Server-Checkout entsteht datapoints_meta.json; ein zweiter Lauf
-        schreibt die unveraenderte Datei nicht neu."""
+        """With a server checkout datapoints_meta.json is created; a second run
+        does not rewrite the unchanged file."""
         static = self.ws / "fountainer_server" / "server" / "static"
         static.mkdir(parents=True)
         r = self.lint(GOOD_DEF)
@@ -214,7 +213,7 @@ class LintDatapoints(TempTree):
         self.assertEqual(int(meta_file.stat().st_mtime), 1000000000)
 
     def test_rejects_rule_violations(self):
-        """Jede Regel einzeln verletzt."""
+        """Each rule violated on its own."""
         cases = [
             ("DP( Fon_Min_Pressure, F32, RW, VOLATILE, 0, 0, 0, 1, 0 )", "duplicate name"),
             ("DP( " + "X" * 31 + ", U8, RW, VOLATILE, 0, 0, 0, 1, 0 )", "name longer than"),
@@ -239,14 +238,14 @@ class LintDatapoints(TempTree):
                 self.assert_rejected(line, fragment)
 
     def test_empty_catalog_is_an_error(self):
-        """Datei ohne DP()-Zeilen deutet auf einen falschen Pfad."""
-        r = self.lint("/* leer */\n")
+        """A file without DP() lines points to a wrong path."""
+        r = self.lint("/* empty */\n")
         self.assertEqual(r.returncode, 1)
         self.assertIn("no DP() entries", r.stderr)
 
     def test_scons_context_fails_the_build(self):
-        """Im SCons-Kontext (kein __file__) kommt der Projektpfad aus env; ein
-        Verstoss endet als SystemExit(1) und bricht damit den Build ab."""
+        """In the SCons context (no __file__) the project path comes from env; a
+        violation ends as SystemExit(1) and thus aborts the build."""
         self.write(self.DEF, GOOD_DEF)
         _, out = run_scons("lint_datapoints.py", FakeEnv(self.fw))
         self.assertIn("dp lint: OK", out)
@@ -256,10 +255,10 @@ class LintDatapoints(TempTree):
         self.assertEqual(ctx.exception.code, 1)
 
     def test_repository_catalog_is_clean(self):
-        """Der eingecheckte Katalog besteht den Linter."""
+        """The checked-in catalog passes the linter."""
         real = REPO / self.DEF
         if not real.is_file():
-            self.skipTest("dp_list.def nicht vorhanden")
+            self.skipTest("dp_list.def not present")
         r = self.lint(real.read_text(encoding="utf-8"))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("dp lint: OK", r.stdout)
@@ -269,37 +268,37 @@ class LintDatapoints(TempTree):
 # gen_canopen_eds.py
 # ---------------------------------------------------------------------------
 class GenCanopenEds(TempTree):
-    """EDS/JSON-Erzeugung: Inhalt, Determinismus, Spiegel."""
+    """EDS/JSON generation: content, determinism, mirror."""
 
     def setUp(self):
-        """Katalog und Version in den Arbeitsbaum legen."""
+        """Put catalog and version into the work tree."""
         super().setUp()
         self.write("src/components/datapoints/dp_list.def", GOOD_DEF)
         self.write("version.txt", "4.44.0\n")
         self.script = self.copy_tool("gen_canopen_eds.py")
 
     def generate(self, out, *extra):
-        """Generator starten; liefert das Prozessergebnis."""
+        """Start the generator; returns the process result."""
         r = run_script(self.script, "--out", str(out), *extra)
         self.assertEqual(r.returncode, 0, r.stderr)
         return r
 
     @staticmethod
     def parse_eds(path):
-        """EDS als INI lesen (doppelte Abschnitte/Schluessel sind ein Fehler)."""
+        """Read the EDS as INI (duplicate sections/keys are an error)."""
         cfg = configparser.ConfigParser(interpolation=None, strict=True)
         cfg.optionxform = str
         cfg.read_string(path.read_text(encoding="utf-8"))
         return cfg
 
     def test_eds_content(self):
-        """Indizes, Typen, Zugriffsrechte und Defaults folgen dem Katalog."""
+        """Indices, types, access rights and defaults follow the catalog."""
         out = self.ws / "out"
         self.generate(out, "--no-mirror")
         eds = self.parse_eds(out / "fountainer.eds")
         self.assertEqual(eds["DeviceInfo"]["RevisionNumber"], str((4 << 16) | (44 << 8)))
         self.assertEqual(eds["100A"]["DefaultValue"], "4.44.0")
-        # 7 Werte + Zaehler + 7 Deskriptoren
+        # 7 values + counter + 7 descriptors
         self.assertEqual(eds["ManufacturerObjects"]["SupportedObjects"], "15")
         self.assertEqual(eds["2FFF"]["DefaultValue"], "7")
 
@@ -308,12 +307,12 @@ class GenCanopenEds(TempTree):
         self.assertEqual(eds["2000"]["PDOMapping"], "0")
         self.assertEqual(eds["2001"]["DataType"], "0x0008")
         self.assertEqual(eds["2001"]["AccessType"], "ro")
-        self.assertEqual(eds["2001"]["DefaultValue"], "0")       # VOLATILE: kein Default
+        self.assertEqual(eds["2001"]["DefaultValue"], "0")       # VOLATILE: no default
         self.assertEqual(eds["2002"]["AccessType"], "rw")
         self.assertEqual(eds["2002"]["DefaultValue"], "2.0")
         self.assertEqual(eds["2003"]["DataType"], "0x0006")
         self.assertEqual(eds["2003"]["DefaultValue"], "240")
-        # Passwoerter sind ueber CAN nur schreibbar, auch im Deskriptor.
+        # Passwords are write-only over CAN, in the descriptor too.
         self.assertEqual(eds["2004"]["AccessType"], "wo")
         self.assertEqual(eds["3004sub1"]["DefaultValue"], "Network_Password")
         self.assertEqual(eds["3004sub2"]["DefaultValue"], "10")
@@ -321,14 +320,14 @@ class GenCanopenEds(TempTree):
         self.assertEqual(eds["3002sub3"]["DefaultValue"], "1")
         self.assertEqual(eds["3000sub3"]["DefaultValue"], "0")
         self.assertEqual(eds["3000"]["SubNumber"], "4")
-        # Jeder gelistete Index hat einen Abschnitt.
+        # Every listed index has a section.
         for group in ("MandatoryObjects", "OptionalObjects", "ManufacturerObjects"):
             count = int(eds[group]["SupportedObjects"])
             for i in range(1, count + 1):
                 self.assertIn(f"{int(eds[group][str(i)], 16):04X}", eds, group)
 
     def test_json_sidecar(self):
-        """fountainer_od.json beschreibt dieselben Punkte."""
+        """fountainer_od.json describes the same points."""
         out = self.ws / "out"
         self.generate(out, "--no-mirror")
         od = json.loads((out / "fountainer_od.json").read_text(encoding="utf-8"))
@@ -344,8 +343,8 @@ class GenCanopenEds(TempTree):
         self.assertEqual(by_name["Backup_Count"]["descriptor_index"], 0x3006)
 
     def test_deterministic(self):
-        """Zwei Laeufe unterscheiden sich hoechstens in den Zeitstempelzeilen;
-        ein Wiederholungslauf schreibt nichts neu."""
+        """Two runs differ at most in the timestamp lines; a repeated run
+        rewrites nothing."""
         a, b = self.ws / "a", self.ws / "b"
         first = self.generate(a, "--no-mirror")
         self.assertIn("updated", first.stdout)
@@ -363,7 +362,7 @@ class GenCanopenEds(TempTree):
         self.assertIn("unchanged", again.stdout)
         self.assertEqual(int((a / "fountainer.eds").stat().st_mtime), 1000000000)
 
-        # Eine neue Version aendert die Ausgabe.
+        # A new version changes the output.
         self.write("version.txt", "4.45.1\n")
         changed = self.generate(a, "--no-mirror")
         self.assertIn("updated", changed.stdout)
@@ -371,8 +370,8 @@ class GenCanopenEds(TempTree):
                          str((4 << 16) | (45 << 8) | 1))
 
     def test_mirror_into_master_checkout(self):
-        """Existiert der Master-Checkout, landet dort eine Kopie; --no-mirror
-        unterdrueckt sie."""
+        """If the master checkout exists, a copy lands there; --no-mirror
+        suppresses it."""
         master = self.ws / "fountainer_can_master_linux"
         master.mkdir()
         self.generate(self.ws / "out", "--no-mirror")
@@ -383,8 +382,8 @@ class GenCanopenEds(TempTree):
                          (self.ws / "out" / "fountainer_od.json").read_bytes())
 
     def test_empty_catalog_fails(self):
-        """Ohne Datenpunkte bricht der Generator ab und schreibt nichts."""
-        self.write("src/components/datapoints/dp_list.def", "/* leer */\n")
+        """Without datapoints the generator aborts and writes nothing."""
+        self.write("src/components/datapoints/dp_list.def", "/* empty */\n")
         r = run_script(self.script, "--out", str(self.ws / "out"), "--no-mirror")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("no datapoints parsed", r.stderr)
@@ -395,10 +394,10 @@ class GenCanopenEds(TempTree):
 # gen_build_info.py
 # ---------------------------------------------------------------------------
 class GenBuildInfo(TempTree):
-    """Build-Stempel und statischer Header."""
+    """Build stamp and static header."""
 
     def setUp(self):
-        """Minimalen Projektbaum anlegen."""
+        """Create a minimal project tree."""
         super().setUp()
         self.write("version.txt", "1.2.3\n")
         (self.fw / "src" / "main").mkdir(parents=True)
@@ -408,11 +407,11 @@ class GenBuildInfo(TempTree):
 
     @staticmethod
     def defines(path):
-        """#define-Zeilen eines Headers als dict."""
+        """#define lines of a header as a dict."""
         return dict(re.findall(r"^#define (\w+)\s+(.+)$", path.read_text(), flags=re.MULTILINE))
 
     def test_dev_build(self):
-        """Ohne Vorgaben: Build-Version = Zeitstempel, Profil dev."""
+        """Without settings: build version = timestamp, profile dev."""
         before = int(time.time() * 1000)
         r = run_script(self.script)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -427,7 +426,7 @@ class GenBuildInfo(TempTree):
         self.assertIn("#pragma once", self.gen.read_text())
 
     def test_pinned_release_build(self):
-        """Gepinnte Build-Version und Produktionsprofil (Environment bzw. Variable)."""
+        """Pinned build version and production profile (environment or variable)."""
         r = run_script(self.script, env={"FOUNTAINER_BUILD_VERSION": "1700000000123", "PIOENV": "esp32s3_prod"})
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.defines(self.gen)["FOUNTAINER_BUILD_VERSION"], "1700000000123ULL")
@@ -437,7 +436,7 @@ class GenBuildInfo(TempTree):
         self.assertEqual(self.defines(self.static)["FOUNTAINER_BUILD_PROFILE"], '"production"')
 
     def test_static_header_only_rewritten_on_change(self):
-        """Der statische Header behaelt seine mtime, der Stempel-Header nicht."""
+        """The static header keeps its mtime, the stamp header does not."""
         self.assertEqual(run_script(self.script).returncode, 0)
         for path in (self.gen, self.static):
             os.utime(path, (1000000000, 1000000000))
@@ -450,7 +449,7 @@ class GenBuildInfo(TempTree):
         self.assertEqual(self.defines(self.static)["FOUNTAINER_FW_VERSION"], '"1.2.4"')
 
     def test_scons_context(self):
-        """Im SCons-Kontext kommen Projektpfad und Environment aus env."""
+        """In the SCons context project path and environment come from env."""
         with mock.patch.dict(os.environ):
             for key in ("FOUNTAINER_BUILD_VERSION", "FOUNTAINER_BUILD_PROFILE"):
                 os.environ.pop(key, None)
@@ -460,32 +459,32 @@ class GenBuildInfo(TempTree):
 
 
 # ---------------------------------------------------------------------------
-# ensure_network_json.py (C-String-Einbettung)
+# ensure_network_json.py (C string embedding)
 # ---------------------------------------------------------------------------
 def c_unescape(literal):
-    """Umkehrung von c_escape() der Generatoren."""
+    """Inverse of the generators' c_escape()."""
     return re.sub(r"\\(.)", lambda m: "\n" if m.group(1) == "n" else m.group(1), literal)
 
 
 class EnsureNetworkJson(TempTree):
-    """network.json -> network_json_gen.c, Zertifikate -> certs_gen.c."""
+    """network.json -> network_json_gen.c, certificates -> certs_gen.c."""
 
-    EXAMPLE = '{\n  "ssid": "Beispiel \\"Netz\\"",\n  "path": "C:\\\\x"\n}\n'
+    EXAMPLE = '{\n  "ssid": "Example \\"Net\\"",\n  "path": "C:\\\\x"\n}\n'
 
     def setUp(self):
-        """Nur die eingecheckte Beispieldatei liegt vor."""
+        """Only the checked-in example file exists."""
         super().setUp()
         self.net = self.fw / "src" / "network"
         self.write("src/network/network.json.example", self.EXAMPLE)
 
     def c_string(self, file_name, symbol):
-        """Inhalt des generierten C-Strings (noch escaped)."""
+        """Content of the generated C string (still escaped)."""
         text = (self.net / file_name).read_text(encoding="utf-8")
         return re.search(rf'^const char {symbol}\[\] = "(.*)";$', text, flags=re.MULTILINE).group(1)
 
     def test_fresh_checkout(self):
-        """network.json entsteht aus dem Beispiel; ohne Zertifikate bleiben die
-        TLS-Strings leer und es gibt eine Warnung."""
+        """network.json is created from the example; without certificates the
+        TLS strings stay empty and a warning is printed."""
         _, out = run_scons("ensure_network_json.py", FakeEnv(self.fw))
         self.assertEqual((self.net / "network.json").read_text(), self.EXAMPLE)
         escaped = self.c_string("network_json_gen.c", "g_network_json")
@@ -493,22 +492,22 @@ class EnsureNetworkJson(TempTree):
         self.assertEqual(c_unescape(escaped), self.EXAMPLE)
         for symbol in ("g_tls_ca_pem", "g_tls_client_cert_pem", "g_tls_client_key_pem"):
             self.assertEqual(self.c_string("certs_gen.c", symbol), "")
-        self.assertIn("WARNUNG", out)
+        self.assertIn("WARNING", out)
 
     def test_existing_network_json_is_kept(self):
-        """Eine vorhandene network.json wird nie ueberschrieben."""
-        self.write("src/network/network.json", '{"ssid":"echt"}\n')
+        """An existing network.json is never overwritten."""
+        self.write("src/network/network.json", '{"ssid":"real"}\n')
         run_scons("ensure_network_json.py", FakeEnv(self.fw))
-        self.assertEqual((self.net / "network.json").read_text(), '{"ssid":"echt"}\n')
-        self.assertEqual(c_unescape(self.c_string("network_json_gen.c", "g_network_json")), '{"ssid":"echt"}\n')
+        self.assertEqual((self.net / "network.json").read_text(), '{"ssid":"real"}\n')
+        self.assertEqual(c_unescape(self.c_string("network_json_gen.c", "g_network_json")), '{"ssid":"real"}\n')
 
     def test_certificates_and_production_rules(self):
-        """Dev-Build bettet alles ein; der Produktions-Build nur die CA und
-        bricht ohne CA ab."""
+        """A dev build embeds everything; the production build only the CA and
+        aborts without a CA."""
         for name in ("ca.crt.pem", "client.crt.pem", "client.key.pem"):
             self.write(f"src/network/certs/{name}", f"-----BEGIN {name}-----\nAAAA\n-----END-----\n")
         _, out = run_scons("ensure_network_json.py", FakeEnv(self.fw, "esp32s3"))
-        self.assertNotIn("WARNUNG", out)
+        self.assertNotIn("WARNING", out)
         self.assertEqual(c_unescape(self.c_string("certs_gen.c", "g_tls_client_key_pem")),
                          "-----BEGIN client.key.pem-----\nAAAA\n-----END-----\n")
         self.assertIn("ca.crt.pem", self.c_string("certs_gen.c", "g_tls_ca_pem"))
@@ -523,12 +522,12 @@ class EnsureNetworkJson(TempTree):
             run_scons("ensure_network_json.py", FakeEnv(self.fw, "esp32s3_prod"))
 
     def test_unchanged_files_keep_mtime(self):
-        """Ein zweiter Lauf fasst die generierten Dateien nicht an."""
+        """A second run does not touch the generated files."""
         run_scons("ensure_network_json.py", FakeEnv(self.fw))
         for name in ("network_json_gen.c", "certs_gen.c"):
             os.utime(self.net / name, (1000000000, 1000000000))
         _, out = run_scons("ensure_network_json.py", FakeEnv(self.fw))
-        self.assertNotIn("regeneriert", out)
+        self.assertNotIn("regenerated", out)
         for name in ("network_json_gen.c", "certs_gen.c"):
             self.assertEqual(int((self.net / name).stat().st_mtime), 1000000000)
 
@@ -548,10 +547,10 @@ json.dump(args, open(out + ".args.json", "w"))
 
 
 class SignFirmware(TempTree):
-    """Post-Action: Signieren, fehlender Schluessel, Produktionsabbruch."""
+    """Post-action: signing, missing key, production abort."""
 
     def setUp(self):
-        """Build-Verzeichnis mit einem Image anlegen."""
+        """Create a build directory with an image."""
         super().setUp()
         self.build = self.ws / "build"
         self.build.mkdir()
@@ -560,7 +559,7 @@ class SignFirmware(TempTree):
         self.key = self.ws / "DO_NOT_COMMIT" / "CA" / "ota_signing" / "ota_signing_key.pem"
 
     def load(self, pioenv, package_dir):
-        """Skript im SCons-Kontext laden; liefert (env, Aktion)."""
+        """Load the script in the SCons context; returns (env, action)."""
         env = FakeEnv(self.fw, pioenv, package_dir)
         scope, _ = run_scons("sign_firmware.py", env)
         self.assertEqual(len(env.post_actions), 1)
@@ -570,29 +569,29 @@ class SignFirmware(TempTree):
         return env, action
 
     def sign(self, env, action):
-        """Aktion ausfuehren; liefert die Ausgabe."""
+        """Run the action; returns the output."""
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             action([], [FakeNode(self.bin)], env)
         return out.getvalue()
 
     def test_missing_key_dev_build_stays_unsigned(self):
-        """Dev-Build ohne Schluessel: Warnung, Image unveraendert."""
+        """Dev build without key: warning, image unchanged."""
         before = self.bin.read_bytes()
         env, action = self.load("esp32s3", self.ws / "pkg")
-        self.assertIn("UNSIGNIERT", self.sign(env, action))
+        self.assertIn("UNSIGNED", self.sign(env, action))
         self.assertEqual(self.bin.read_bytes(), before)
 
     def test_missing_key_aborts_production_build(self):
-        """Produktions-Build ohne Schluessel bricht ab."""
+        """A production build without key aborts."""
         env, action = self.load("esp32s3_prod", self.ws / "pkg")
         with self.assertRaises(SystemExit) as ctx:
             self.sign(env, action)
-        self.assertIn("Produktions-Build abgebrochen", str(ctx.exception.code))
+        self.assertIn("production build aborted", str(ctx.exception.code))
 
     def test_signs_in_place(self):
-        """Mit Schluessel: espsecure-Aufruf mit den richtigen Argumenten, das
-        signierte Image ersetzt firmware.bin, keine Zwischendatei bleibt."""
+        """With a key: espsecure call with the right arguments, the signed
+        image replaces firmware.bin, no intermediate file is left."""
         pkg = self.ws / "pkg"
         pkg.mkdir()
         (pkg / "espsecure.py").write_text(FAKE_ESPSECURE)
@@ -600,7 +599,7 @@ class SignFirmware(TempTree):
         self.key.write_text("TESTKEY")
         before = self.bin.read_bytes()
         env, action = self.load("esp32s3_prod", pkg)
-        self.assertIn("signiert", self.sign(env, action))
+        self.assertIn("signed (RSA-3072", self.sign(env, action))
         self.assertEqual(self.bin.read_bytes(), before + b"|SIGNED|TESTKEY")
         signed = self.build / "firmware.signed.bin"
         self.assertFalse(signed.exists())
@@ -610,7 +609,7 @@ class SignFirmware(TempTree):
         self.assertEqual(args[-1], str(self.bin))
 
     def test_failing_signer_propagates(self):
-        """Scheitert espsecure, bleibt das Image unsigniert und der Build bricht ab."""
+        """If espsecure fails, the image stays unsigned and the build aborts."""
         pkg = self.ws / "pkg"
         pkg.mkdir()
         (pkg / "espsecure.py").write_text("import sys\nsys.exit(3)\n")
@@ -623,15 +622,15 @@ class SignFirmware(TempTree):
         self.assertEqual(self.bin.read_bytes(), before)
 
     def test_real_signature_with_throwaway_key(self):
-        """Echter Lauf: Wegwerf-RSA-3072-Schluessel, espsecure signiert, die
-        Signatur laesst sich mit demselben Schluessel pruefen."""
+        """Real run: throwaway RSA-3072 key, espsecure signs, the signature
+        verifies with the same key."""
         if not ESPSECURE.is_file():
-            self.skipTest("espsecure.py (tool-esptoolpy) nicht installiert")
+            self.skipTest("espsecure.py (tool-esptoolpy) not installed")
         if shutil.which("openssl") is None:
-            self.skipTest("openssl nicht installiert")
+            self.skipTest("openssl not installed")
         probe = subprocess.run([sys.executable, "-B", str(ESPSECURE), "--help"], capture_output=True)
         if probe.returncode != 0:
-            self.skipTest("espsecure laeuft mit diesem Python nicht (cryptography/ecdsa fehlen)")
+            self.skipTest("espsecure does not run with this Python (cryptography/ecdsa missing)")
         self.key.parent.mkdir(parents=True)
         subprocess.run(["openssl", "genrsa", "-out", str(self.key), "3072"], check=True, capture_output=True)
         before = self.bin.read_bytes()
@@ -645,7 +644,7 @@ class SignFirmware(TempTree):
         verify = subprocess.run([sys.executable, "-B", str(ESPSECURE), "verify_signature", "--version", "2",
                                  "--keyfile", str(self.key), str(self.bin)], capture_output=True, text=True)
         self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
-        # Ein veraendertes Image faellt durch.
+        # A modified image fails verification.
         tampered = bytearray(signed)
         tampered[10] ^= 0xFF
         bad = self.build / "tampered.bin"
@@ -656,12 +655,12 @@ class SignFirmware(TempTree):
 
 
 # ---------------------------------------------------------------------------
-# Fertigungswerkzeuge: create_devices, gen_factory_nvs, build_device,
+# Production tools: create_devices, gen_factory_nvs, build_device,
 # register_server_devices, flash_device, verify_device
 # ---------------------------------------------------------------------------
 FAKE_ISSUE_CERT = """\
 #!/bin/bash
-# Attrappe von issue_device_cert.sh: <device_id> <zielordner> <profil>
+# Fake issue_device_cert.sh: <device_id> <target dir> <profile>
 set -e
 printf -- '-----BEGIN CERTIFICATE-----\\n%s %s\\n-----END CERTIFICATE-----\\n' "$1" "$3" > "$2/client.crt"
 printf -- '-----BEGIN PRIVATE KEY-----\\nAAAA\\n-----END PRIVATE KEY-----\\n' > "$2/client.key"
@@ -669,13 +668,13 @@ printf -- '-----BEGIN PRIVATE KEY-----\\nAAAA\\n-----END PRIVATE KEY-----\\n' > 
 
 
 class Production(TempTree):
-    """Basis fuer die Fertigungswerkzeuge: Geraetedatenbank und Secrets im
-    Arbeitsbaum, Modulkonstanten dorthin umgebogen."""
+    """Base for the production tools: device database and secrets in the
+    work tree, module constants redirected there."""
 
     VERSION = "9.8.7"
 
     def setUp(self):
-        """Datenbank mit einem Geraet (FNT-000001) samt Wegwerf-Secrets anlegen."""
+        """Create a database with one device (FNT-000001) and throwaway secrets."""
         super().setUp()
         self.devices_json = self.fw / "production" / "devices.json"
         self.secrets = self.ws / "secrets"
@@ -688,10 +687,10 @@ class Production(TempTree):
         self.db = {
             "schema_version": 1,
             "defaults": {"server_host": "server.example", "server_port": 8443, "server_path": "/ws",
-                         "hw_revision": "HW1.0", "secrets_root": str(self.secrets)},
+                         "hw_revision": "HW2.0", "secrets_root": str(self.secrets)},
             "devices": [{
                 "record_id": 0, "serial": "FNT-000001", "serial_u64": "0x00464E5400000001",
-                "device_id": "esp32-0011223344aa", "hw_revision": "HW1.0",
+                "device_id": "esp32-0011223344aa", "hw_revision": "HW2.0",
                 "server": {"host": "server.example", "port": 8443},
                 "security": {"client_cert": "FNT-000001/client.crt", "client_key": "FNT-000001/client.key",
                              "hmac_key": "FNT-000001/hmac.key", "hmac_key_id": "1",
@@ -702,20 +701,20 @@ class Production(TempTree):
         self.save_db()
 
     def save_db(self):
-        """self.db nach production/devices.json schreiben."""
+        """Write self.db to production/devices.json."""
         self.devices_json.parent.mkdir(parents=True, exist_ok=True)
         self.devices_json.write_text(json.dumps(self.db, indent=2) + "\n")
 
     def read_db(self):
-        """production/devices.json lesen."""
+        """Read production/devices.json."""
         return json.loads(self.devices_json.read_text())
 
     def status(self, serial="FNT-000001"):
-        """Fertigungsstatus eines Geraets aus der Datei."""
+        """Manufacturing status of a device from the file."""
         return next(d for d in self.read_db()["devices"] if d["serial"] == serial)["manufacturing"]["status"]
 
     def tool(self, name):
-        """Werkzeug laden und seine Pfade auf den Arbeitsbaum zeigen lassen."""
+        """Load the tool and point its paths at the work tree."""
         mod = load_tool(name)
         for attr, value in (("FW_ROOT", self.fw), ("DEVICES_JSON", self.devices_json),
                             ("PROD_LOG", self.fw / "production" / "production.log")):
@@ -726,7 +725,7 @@ class Production(TempTree):
         return mod
 
     def write_release(self, build_version=1700000000000):
-        """dist/<version>/release mit Artefakten und Manifest; liefert das Manifest."""
+        """dist/<version>/release with artifacts and manifest; returns the manifest."""
         release = self.fw / "dist" / self.VERSION / "release"
         release.mkdir(parents=True)
         artifacts = {}
@@ -745,7 +744,7 @@ class Production(TempTree):
         return manifest
 
     def write_device_dir(self, manifest, serial="FNT-000001"):
-        """dist/<version>/devices/<serial> mit factory.bin und Manifest."""
+        """dist/<version>/devices/<serial> with factory.bin and manifest."""
         import hashlib
         devdir = self.fw / "dist" / self.VERSION / "devices" / serial
         devdir.mkdir(parents=True)
@@ -761,10 +760,10 @@ class Production(TempTree):
 
 
 class CreateDevices(Production):
-    """Anlegen neuer Geraete-Datensaetze."""
+    """Creating new device records."""
 
     def setUp(self):
-        """Werkzeug laden, CA-Attrappe bereitstellen."""
+        """Load the tool, provide the fake CA."""
         super().setUp()
         self.mod = self.tool("create_devices")
         self.ca = self.ws / "ca"
@@ -772,11 +771,11 @@ class CreateDevices(Production):
         (self.ca / "issue_device_cert.sh").write_text(FAKE_ISSUE_CERT)
 
     def create(self, *args):
-        """main() mit CA-/Secrets-Ordner des Arbeitsbaums aufrufen."""
+        """Call main() with the work tree's CA/secrets directories."""
         return call_main(self.mod, ["--ca-dir", self.ca, "--secrets-root", self.secrets, *args])
 
     def test_normalize_mac(self):
-        """Schreibweisen der MAC sind gleichwertig, Unsinn bricht ab."""
+        """MAC notations are equivalent, garbage aborts."""
         for raw in ("02:00:5E:10:20:30", "02-00-5e-10-20-30", "0200.5e10.2030", "02005e102030"):
             self.assertEqual(self.mod.normalize_mac(raw), "02005e102030")
         for raw in ("", "02005e1020", "02005e10203g", "02:00:5e:10:20:30:00"):
@@ -784,8 +783,8 @@ class CreateDevices(Production):
                 self.mod.normalize_mac(raw)
 
     def test_next_number_and_uniqueness(self):
-        """Naechste Nummer = hoechste + 1 (Luecken werden nicht gefuellt);
-        doppelte Schluessel werden erkannt."""
+        """Next number = highest + 1 (gaps are not filled); duplicate keys
+        are detected."""
         self.assertEqual(self.mod.next_fnt_number({"devices": []}), 1)
         self.assertEqual(self.mod.next_fnt_number(self.db), 2)
         sparse = {"devices": [{"serial": "FNT-000007"}, {"serial": "LEGACY-1"}, {"serial": "FNT-000003"}]}
@@ -804,12 +803,12 @@ class CreateDevices(Production):
         clone = json.loads(json.dumps(self.db["devices"][0]))
         clone.update({"serial": "FNT-000002", "serial_u64": "0x00464E5400000002", "record_id": 1,
                       "device_id": "esp32-other"})
-        with self.assertRaises(SystemExit):          # gleicher Zertifikatspfad
+        with self.assertRaises(SystemExit):          # same certificate path
             self.mod.check_unique({"devices": [self.db["devices"][0], clone]})
 
     def test_load_and_save(self):
-        """Fehlende Datei -> Geruest; Speichern ist verlustfrei und laesst
-        keine Temp-Datei zurueck; fremde Schema-Version bricht ab."""
+        """Missing file -> skeleton; saving is lossless and leaves no temp
+        file behind; a foreign schema version aborts."""
         self.devices_json.unlink()
         empty = self.mod.load_db()
         self.assertEqual(empty["devices"], [])
@@ -823,21 +822,21 @@ class CreateDevices(Production):
             self.mod.load_db()
 
     def test_creates_records_and_secrets(self):
-        """Zwei MACs -> zwei Datensaetze mit fortlaufender Nummer, eigenem
-        HMAC-Schluessel, Zertifikat und Token; Rechte der Secrets sind eng."""
+        """Two MACs -> two records with consecutive numbers, their own HMAC
+        key, certificate and token; the secrets' permissions are tight."""
         code, out = self.create("--batch", "2026-X", "--mac", "02:00:5e:10:20:30", "--mac", "AABBCCDDEEFF",
                                 "--port", "9443")
         self.assertIsNone(code, out)
         devices = self.read_db()["devices"]
         self.assertEqual([d["serial"] for d in devices], ["FNT-000001", "FNT-000002", "FNT-000003"])
-        self.assertEqual(devices[0], self.db["devices"][0])           # Bestand unveraendert
+        self.assertEqual(devices[0], self.db["devices"][0])           # existing record unchanged
         new = devices[1]
         self.assertEqual(new["device_id"], "esp32-02005e102030")
         self.assertEqual(new["serial_u64"], "0x00464E5400000002")
         self.assertEqual(new["record_id"], 1)
         self.assertEqual(devices[2]["record_id"], 2)
         self.assertEqual(new["server"], {"host": "server.example", "port": 9443})
-        self.assertEqual(new["hw_revision"], "HW1.0")
+        self.assertEqual(new["hw_revision"], "HW2.0")
         self.assertEqual(new["manufacturing"]["batch"], "2026-X")
         self.assertEqual(new["manufacturing"]["status"], "allocated")
         self.assertNotEqual(new["security"]["bearer_token"], devices[2]["security"]["bearer_token"])
@@ -850,12 +849,12 @@ class CreateDevices(Production):
         key_b = (self.secrets / "FNT-000003" / "hmac.key").read_text().strip()
         self.assertEqual(len(bytes.fromhex(key_a)), 32)
         self.assertNotEqual(key_a, key_b)
-        # Die CA wird mit device_id und dem Kombi-Profil gerufen.
+        # The CA is called with device_id and the combined profile.
         self.assertIn("esp32-02005e102030 v3_device", (sdir / "client.crt").read_text())
 
     def test_refuses_duplicates_and_bad_arguments(self):
-        """Doppelte MAC, bereits vergebene device_id, falsche --count-Angabe und
-        ein schon vorhandener Secrets-Ordner brechen ab, ohne die Datenbank zu aendern."""
+        """Duplicate MAC, device_id already in use, wrong --count and an already
+        existing secrets directory abort without changing the database."""
         before = self.devices_json.read_text()
         cases = [
             ["--batch", "B", "--mac", "aabbccddeeff", "--mac", "AA:BB:CC:DD:EE:FF"],
@@ -866,15 +865,15 @@ class CreateDevices(Production):
             with self.subTest(argv=argv):
                 code, _ = self.create(*argv)
                 self.assertIsInstance(code, str)
-                self.assertIn("FEHLER", code)
+                self.assertIn("ERROR", code)
                 self.assertEqual(self.devices_json.read_text(), before)
         (self.secrets / "FNT-000002").mkdir()
         code, _ = self.create("--batch", "B", "--mac", "aabbccddeeff")
-        self.assertIn("existiert bereits", code)
+        self.assertIn("already exists", code)
         self.assertEqual(self.devices_json.read_text(), before)
 
     def test_missing_ca_script(self):
-        """Ohne issue_device_cert.sh passiert nichts."""
+        """Without issue_device_cert.sh nothing happens."""
         (self.ca / "issue_device_cert.sh").unlink()
         code, _ = self.create("--batch", "B", "--mac", "aabbccddeeff")
         self.assertIn("issue_device_cert.sh", code)
@@ -882,10 +881,10 @@ class CreateDevices(Production):
 
 
 class GenFactoryNvs(Production):
-    """CSV fuer den NVS-Generator und die Pruefungen davor/danach."""
+    """CSV for the NVS generator and the checks before/after it."""
 
     def setUp(self):
-        """Werkzeug laden."""
+        """Load the tool."""
         super().setUp()
         self.mod = self.tool("gen_factory_nvs")
         self.csv_text = None
@@ -893,7 +892,7 @@ class GenFactoryNvs(Production):
         self.out = self.ws / "out" / "factory.bin"
 
     def fake_generator(self, size=0x10000, fail=False):
-        """Ersatz fuer subprocess.run: merkt sich das CSV, schreibt `size` Bytes."""
+        """Replacement for subprocess.run: records the CSV, writes `size` bytes."""
         def run(cmd, **kwargs):
             self.cmd = cmd
             csv = Path(cmd[4])
@@ -901,14 +900,14 @@ class GenFactoryNvs(Production):
             self.csv_text = csv.read_text()
             self.csv_mode = stat.S_IMODE(csv.parent.stat().st_mode)
             if fail:
-                raise subprocess.CalledProcessError(1, cmd, stderr="kaputt")
+                raise subprocess.CalledProcessError(1, cmd, stderr="broken")
             Path(cmd[5]).write_bytes(b"\xff" * size)
             return subprocess.CompletedProcess(cmd, 0, "", "")
         return mock.patch.object(self.mod.subprocess, "run", side_effect=run)
 
     def test_csv_rows(self):
-        """Schluessel, Typen und Werte entsprechen dem Datensatz; das CSV liegt
-        in einem 0700-Verzeichnis und ist danach geloescht."""
+        """Keys, types and values match the record; the CSV lives in a 0700
+        directory and is deleted afterwards."""
         with self.fake_generator():
             result = self.mod.generate("FNT-000001", self.out)
         self.assertEqual(result, self.out)
@@ -923,7 +922,7 @@ class GenFactoryNvs(Production):
         self.assertEqual(table, {
             "serial": ["data", "u64", str(0x00464E5400000001)],
             "device_id": ["data", "string", "esp32-0011223344aa"],
-            "hw_rev": ["data", "string", "HW1.0"],
+            "hw_rev": ["data", "string", "HW2.0"],
             "server": ["data", "string", "server.example"],
             "server_port": ["data", "u16", "8443"],
             "bearer": ["data", "string", "token-000001"],
@@ -939,7 +938,7 @@ class GenFactoryNvs(Production):
         self.assertFalse(self.csv_dir.exists())
 
     def test_custom_size(self):
-        """--size wird an den Generator durchgereicht und geprueft."""
+        """--size is passed through to the generator and checked."""
         with self.fake_generator(size=0x6000):
             code, out = call_main(self.mod, ["--serial", "FNT-000001", "--out", self.out, "--size", "0x6000"])
         self.assertIsNone(code, out)
@@ -947,8 +946,8 @@ class GenFactoryNvs(Production):
         self.assertIn("24576 B", out)
 
     def test_rejects_bad_input(self):
-        """Unbekanntes Geraet, falscher HMAC-Schluessel, leeres oder zu grosses
-        PEM: Abbruch, bevor der Generator laeuft."""
+        """Unknown device, wrong HMAC key, empty or oversized PEM: abort
+        before the generator runs."""
         sdir = self.secrets / "FNT-000001"
         with self.fake_generator() as run:
             with self.assertRaises(SystemExit) as ctx:
@@ -958,14 +957,14 @@ class GenFactoryNvs(Production):
             (sdir / "hmac.key").write_text("abcd\n")
             with self.assertRaises(SystemExit) as ctx:
                 self.mod.generate("FNT-000001", self.out)
-            self.assertIn("32-Byte", str(ctx.exception.code))
+            self.assertIn("32-byte", str(ctx.exception.code))
             (sdir / "hmac.key").write_text("ab" * 32 + "\n")
 
             good_key = (sdir / "client.key").read_text()
             (sdir / "client.key").write_text("")
             with self.assertRaises(SystemExit) as ctx:
                 self.mod.generate("FNT-000001", self.out)
-            self.assertIn("fehlt/leer", str(ctx.exception.code))
+            self.assertIn("missing/empty", str(ctx.exception.code))
             (sdir / "client.key").write_text(good_key)
 
             (sdir / "client.crt").write_text("A" * 3072)
@@ -974,31 +973,31 @@ class GenFactoryNvs(Production):
             self.assertIn("3072", str(ctx.exception.code))
             (sdir / "client.crt").write_text("A" * 3071)
             self.assertEqual(run.call_count, 0)
-            self.mod.generate("FNT-000001", self.out)       # knapp unter der Grenze ist erlaubt
+            self.mod.generate("FNT-000001", self.out)       # just below the limit is allowed
             self.assertEqual(run.call_count, 1)
 
     def test_generator_failure_and_wrong_size(self):
-        """Generatorfehler und falsche Ausgabegroesse brechen ab; das CSV mit
-        dem privaten Schluessel ist in jedem Fall weg."""
+        """Generator failure and wrong output size abort; the CSV with the
+        private key is gone in every case."""
         with self.fake_generator(fail=True):
             with self.assertRaises(SystemExit) as ctx:
                 self.mod.generate("FNT-000001", self.out)
-        self.assertIn("kaputt", str(ctx.exception.code))
+        self.assertIn("broken", str(ctx.exception.code))
         self.assertFalse(self.csv_dir.exists())
         with self.fake_generator(size=100):
             with self.assertRaises(SystemExit) as ctx:
                 self.mod.generate("FNT-000001", self.out)
-        self.assertIn("100 B statt 65536", str(ctx.exception.code))
+        self.assertIn("100 B instead of 65536", str(ctx.exception.code))
         self.assertFalse(self.csv_dir.exists())
 
     def test_real_generator(self):
-        """Mit dem NVS-Generator der PlatformIO-Umgebung: 64-kB-Partition, die
-        die Klartext-Eintraege enthaelt."""
+        """With the NVS generator of the PlatformIO environment: 64 kB partition
+        that contains the plaintext entries."""
         if not PENV_PY.exists():
-            self.skipTest("PlatformIO-Python nicht installiert")
+            self.skipTest("PlatformIO Python not installed")
         probe = subprocess.run([str(PENV_PY), "-B", "-c", "import esp_idf_nvs_partition_gen"], capture_output=True)
         if probe.returncode != 0:
-            self.skipTest("esp_idf_nvs_partition_gen nicht installiert")
+            self.skipTest("esp_idf_nvs_partition_gen not installed")
         with mock.patch.dict(os.environ, {"PYTHONDONTWRITEBYTECODE": "1"}):
             self.mod.generate("FNT-000001", self.out)
         blob = self.out.read_bytes()
@@ -1009,10 +1008,10 @@ class GenFactoryNvs(Production):
 
 
 class BuildTools(Production):
-    """Hilfsfunktionen von build_release.py und build_device.py."""
+    """Helper functions of build_release.py and build_device.py."""
 
     def test_embedded_version_and_sha256(self):
-        """Version aus dem App-Descriptor (32 Bytes ab Offset 48), SHA-256."""
+        """Version from the app descriptor (32 bytes from offset 48), SHA-256."""
         mod = self.tool("build_release")
         image = self.ws / "fw.bin"
         image.write_bytes(b"\xe9" + b"\0" * 47 + b"4.44.0".ljust(32, b"\0") + b"rest")
@@ -1029,7 +1028,7 @@ class BuildTools(Production):
         self.assertEqual(self.tool("flash_device").sha256(image), hashlib.sha256(data).hexdigest())
 
     def test_pio_build_root(self):
-        """Build-Wurzel folgt PLATFORMIO_BUILD_DIR, dann PLATFORMIO_WORKSPACE_DIR."""
+        """The build root follows PLATFORMIO_BUILD_DIR, then PLATFORMIO_WORKSPACE_DIR."""
         mod = self.tool("build_release")
         with mock.patch.dict(os.environ):
             os.environ.pop("PLATFORMIO_BUILD_DIR", None)
@@ -1041,7 +1040,7 @@ class BuildTools(Production):
             self.assertEqual(mod.pio_build_root(), Path("/y/build"))
 
     def test_update_status(self):
-        """Status und Zusatzfelder landen in der Datei, der Rest bleibt."""
+        """Status and extra fields end up in the file, the rest stays."""
         mod = self.tool("build_device")
         mod.update_status("FNT-000001", "provisioned", {"note": "x"})
         db = self.read_db()
@@ -1051,9 +1050,9 @@ class BuildTools(Production):
         self.assertEqual([p.name for p in self.devices_json.parent.iterdir()], ["devices.json"])
 
     def test_cert_cn(self):
-        """CN eines mit openssl erzeugten Wegwerf-Zertifikats."""
+        """CN of a throwaway certificate created with openssl."""
         if shutil.which("openssl") is None:
-            self.skipTest("openssl nicht installiert")
+            self.skipTest("openssl not installed")
         mod = self.tool("build_device")
         cert, key = self.ws / "c.crt", self.ws / "c.key"
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
@@ -1062,8 +1061,8 @@ class BuildTools(Production):
         self.assertEqual(mod.cert_cn(cert), "esp32-0011223344aa")
 
     def test_build_device_main(self):
-        """Ablauf mit Attrappen: Manifest und Status entstehen; CN-Abweichung,
-        fehlendes Release und falscher Status brechen vorher ab."""
+        """Flow with fakes: manifest and status are produced; CN mismatch,
+        missing release and wrong status abort before that."""
         mod = self.tool("build_device")
         nvs = self.tool("gen_factory_nvs")
         manifest = self.write_release()
@@ -1076,9 +1075,9 @@ class BuildTools(Production):
         with mock.patch.object(mod, "gen_factory_nvs", nvs), \
              mock.patch.object(nvs, "generate", side_effect=fake_generate), \
              mock.patch.object(mod, "nvs_sanity_keys", return_value=[]), \
-             mock.patch.object(mod, "cert_cn", return_value="esp32-anders"):
+             mock.patch.object(mod, "cert_cn", return_value="esp32-other"):
             code, _ = call_main(mod, ["--serial", "FNT-000001"])
-            self.assertIn("Zertifikat-CN", code)
+            self.assertIn("certificate CN", code)
             self.assertEqual(self.status(), "allocated")
 
         with mock.patch.object(mod, "gen_factory_nvs", nvs), \
@@ -1086,7 +1085,7 @@ class BuildTools(Production):
              mock.patch.object(mod, "nvs_sanity_keys", return_value=["serial"]), \
              mock.patch.object(mod, "cert_cn", return_value="esp32-0011223344aa"):
             code, _ = call_main(mod, ["--serial", "FNT-000001"])
-            self.assertIn("fehlende Keys", code)             # unvollstaendige Partition
+            self.assertIn("missing keys", code)              # incomplete partition
             self.assertEqual(self.status(), "allocated")
 
         with mock.patch.object(mod, "gen_factory_nvs", nvs), \
@@ -1106,33 +1105,33 @@ class BuildTools(Production):
             self.assertEqual(mm["serial_u64"], "0x00464E5400000001")
 
             code, _ = call_main(mod, ["--serial", "FNT-000001", "--version", "0.0.1"])
-            self.assertIn("build_release.py", code)          # Release fehlt
+            self.assertIn("build_release.py", code)          # release missing
             self.db["devices"][0]["manufacturing"]["status"] = "passed"
             self.save_db()
             code, _ = call_main(mod, ["--serial", "FNT-000001"])
-            self.assertIn("erwartet allocated/provisioned", code)
+            self.assertIn("expected allocated/provisioned", code)
 
 
 class RegisterServerDevices(Production):
-    """Eintrag in die Server-Registry."""
+    """Entry in the server registry."""
 
     def setUp(self):
-        """Server-Checkout mit einem Bestandsgeraet anlegen."""
+        """Create a server checkout with one existing device."""
         super().setUp()
         self.mod = self.tool("register_server_devices")
         self.server = self.ws / "server"
         self.server.mkdir()
-        self.existing = {"esp32-bestand": {"serial": "0000000000000001", "bearer_token": "alt",
-                                           "auth_keys": {"1": "00" * 32}}}
+        self.existing = {"esp32-existing": {"serial": "0000000000000001", "bearer_token": "old",
+                                            "auth_keys": {"1": "00" * 32}}}
         (self.server / "devices.json").write_text(json.dumps(self.existing))
 
     def test_adds_entry_and_never_overwrites(self):
-        """Neuer Eintrag kommt hinzu, der Bestand bleibt; ein zweiter Versuch
-        und ein unbekanntes Geraet brechen ab."""
+        """The new entry is added, existing ones stay; a second attempt and
+        an unknown device abort."""
         code, out = call_main(self.mod, ["--serial", "FNT-000001", "--server-repo", self.server])
         self.assertIsNone(code, out)
         registry = json.loads((self.server / "devices.json").read_text())
-        self.assertEqual(registry["esp32-bestand"], self.existing["esp32-bestand"])
+        self.assertEqual(registry["esp32-existing"], self.existing["esp32-existing"])
         self.assertEqual(registry["esp32-0011223344aa"],
                          {"serial": "00464E5400000001", "bearer_token": "token-000001",
                           "auth_keys": {"1": "ab" * 32}})
@@ -1140,24 +1139,24 @@ class RegisterServerDevices(Production):
 
         before = (self.server / "devices.json").read_text()
         code, _ = call_main(self.mod, ["--serial", "FNT-000001", "--server-repo", self.server])
-        self.assertIn("bereits", code)
+        self.assertIn("already registered", code)
         code, _ = call_main(self.mod, ["--serial", "FNT-000042", "--server-repo", self.server])
         self.assertIn("FNT-000042", code)
         self.assertEqual((self.server / "devices.json").read_text(), before)
 
     def test_rejects_short_hmac_key(self):
-        """Ein HMAC-Schluessel falscher Laenge wird nicht registriert."""
+        """An HMAC key of the wrong length is not registered."""
         (self.secrets / "FNT-000001" / "hmac.key").write_text("abcd\n")
         code, _ = call_main(self.mod, ["--serial", "FNT-000001", "--server-repo", self.server])
-        self.assertIn("32-Byte", code)
+        self.assertIn("32-byte", code)
         self.assertEqual(json.loads((self.server / "devices.json").read_text()), self.existing)
 
 
 class FlashDevice(Production):
-    """Pruefungen vor dem Flashen und der esptool-Aufruf (Attrappe)."""
+    """Checks before flashing and the esptool call (fake)."""
 
     def setUp(self):
-        """Release und Geraeteverzeichnis anlegen, Status provisioned."""
+        """Create release and device directory, status provisioned."""
         super().setUp()
         self.mod = self.tool("flash_device")
         self.manifest = self.write_release()
@@ -1166,14 +1165,14 @@ class FlashDevice(Production):
         self.save_db()
 
     def flash(self, *extra):
-        """main() mit ersetztem subprocess.run; liefert (Code, Ausgabe, Aufrufe)."""
+        """main() with subprocess.run replaced; returns (code, output, calls)."""
         with mock.patch.object(self.mod.subprocess, "run") as run:
             code, out = call_main(self.mod, ["--serial", "FNT-000001", "--port", "/dev/null-test", *extra])
         return code, out, [c.args[0] for c in run.call_args_list]
 
     def test_flashes_verified_artifacts(self):
-        """Ein Aufruf write_flash mit Offsets, Flash-Parametern aus dem
-        Manifest und factory.bin; Status und Versionen werden vermerkt."""
+        """One write_flash call with offsets, flash parameters from the
+        manifest and factory.bin; status and versions are recorded."""
         code, out, calls = self.flash()
         self.assertIsNone(code, out)
         self.assertEqual(len(calls), 1)
@@ -1193,7 +1192,7 @@ class FlashDevice(Production):
         self.assertEqual(rec["build_version"], self.manifest["build_version"])
 
     def test_erase_all_runs_first(self):
-        """--erase-all loescht vor dem Schreiben."""
+        """--erase-all erases before writing."""
         code, out, calls = self.flash("--erase-all")
         self.assertIsNone(code, out)
         self.assertEqual(len(calls), 2)
@@ -1201,8 +1200,8 @@ class FlashDevice(Production):
         self.assertIn("write_flash", calls[1])
 
     def test_nothing_is_flashed_when_a_check_fails(self):
-        """Veraendertes Artefakt, veraenderte factory.bin, Manifest eines
-        anderen Builds, falscher Status, unbekanntes Geraet: kein esptool-Aufruf."""
+        """Modified artifact, modified factory.bin, manifest of another
+        build, wrong status, unknown device: no esptool call."""
         release = self.fw / "dist" / self.VERSION / "release"
 
         def expect_abort(fragment, serial="FNT-000001"):
@@ -1214,31 +1213,31 @@ class FlashDevice(Production):
 
         good = (release / "partitions.bin").read_bytes()
         (release / "partitions.bin").write_bytes(good + b"x")
-        expect_abort("SHA256-Mismatch partitions.bin")
+        expect_abort("SHA256 mismatch partitions.bin")
         (release / "partitions.bin").write_bytes(good)
 
         factory = (self.devdir / "factory.bin").read_bytes()
         (self.devdir / "factory.bin").write_bytes(factory[:-1] + b"\0")
-        expect_abort("SHA256-Mismatch factory.bin")
+        expect_abort("SHA256 mismatch factory.bin")
         (self.devdir / "factory.bin").write_bytes(factory)
 
         mm_path = self.devdir / "manufacturing_manifest.json"
         mm = json.loads(mm_path.read_text())
         mm["firmware"]["build"] += 1
         mm_path.write_text(json.dumps(mm))
-        expect_abort("anderem Release-Build")
+        expect_abort("different release build")
         mm["firmware"]["build"] -= 1
         mm_path.write_text(json.dumps(mm))
 
         self.db["devices"][0]["manufacturing"]["status"] = "allocated"
         self.save_db()
-        expect_abort("erwartet provisioned/flashed/failed")
+        expect_abort("expected provisioned/flashed/failed")
         expect_abort("FNT-000777", serial="FNT-000777")
         self.assertEqual(self.status(), "allocated")
 
 
 class FakeSerial:
-    """Serielle Schnittstelle, die vorbereitete Zeilen liefert."""
+    """Serial port that returns prepared lines."""
 
     def __init__(self, lines):
         self.lines = [l if isinstance(l, bytes) else l.encode() + b"\r\n" for l in lines]
@@ -1246,7 +1245,7 @@ class FakeSerial:
         self.opened_with = None
 
     def __call__(self, *args, **kwargs):
-        """Steht fuer serial.Serial(...): liefert sich selbst."""
+        """Stands in for serial.Serial(...): returns itself."""
         self.opened_with = (args, kwargs)
         return self
 
@@ -1257,10 +1256,10 @@ class FakeSerial:
         return False
 
     def reset_input_buffer(self):
-        """Nichts zu verwerfen."""
+        """Nothing to discard."""
 
     def readline(self):
-        """Naechste Zeile; danach wie ein Lese-Timeout b''."""
+        """Next line; after that b'' like a read timeout."""
         if self.lines:
             return self.lines.pop(0)
         time.sleep(0.01)
@@ -1268,8 +1267,8 @@ class FakeSerial:
 
 
 def load_serial_tool(case, name):
-    """Werkzeug laden, das pyserial importiert; fehlt pyserial, genuegt eine
-    Attrappe des Moduls."""
+    """Load a tool that imports pyserial; if pyserial is missing, a stub of
+    the module is enough."""
     try:
         import serial  # noqa: F401
     except ImportError:
@@ -1284,12 +1283,12 @@ def load_serial_tool(case, name):
 
 
 class VerifyDevice(Production):
-    """Auswertung des Boot-Logs."""
+    """Evaluation of the boot log."""
 
     BOOT = ["ESP-ROM:esp32s3-20210327", "rst:0x15 (USB_UART_CHIP_RESET),boot:0x8 (SPI_FAST_FLASH_BOOT)"]
 
     def setUp(self):
-        """Geraeteverzeichnis mit Manifest anlegen, Status flashed."""
+        """Create the device directory with manifest, status flashed."""
         super().setUp()
         self.mod = load_serial_tool(self, "verify_device")
         self.manifest = self.write_release()
@@ -1298,33 +1297,33 @@ class VerifyDevice(Production):
         self.save_db()
 
     def factory_line(self, **override):
-        """FACTORY-ID-Zeile, wie die Firmware sie beim Boot ausgibt."""
-        f = {"serial": "00464E5400000001", "device_id": "esp32-0011223344aa", "hw": "HW1.0",
+        """FACTORY-ID line as the firmware prints it at boot."""
+        f = {"serial": "00464E5400000001", "device_id": "esp32-0011223344aa", "hw": "HW2.0",
              "fw": self.VERSION, "build": str(self.manifest["build_version"]), "src": "factory"}
         f.update(override)
         return ("I (512) factory: FACTORY-ID serial={serial} device_id={device_id} hw={hw} "
                 "fw={fw} build={build} src={src}").format(**f)
 
     def verify(self, lines, *extra):
-        """main() gegen die vorbereiteten Zeilen; liefert (Exit-Code, Ausgabe, Bericht)."""
+        """main() against the prepared lines; returns (exit code, output, report)."""
         port = FakeSerial(lines)
         with mock.patch.object(self.mod.serial, "Serial", port):
             code, out = call_main(self.mod, ["--serial", "FNT-000001", "--port", "/dev/null-test",
                                              "--timeout", "1", *extra])
         report = json.loads((self.devdir / "verify_report.json").read_text())
         self.assertEqual(port.opened_with[0][0], "/dev/null-test")
-        self.assertIs(port.rts, False)               # Reset-Sequenz endet mit RTS inaktiv
+        self.assertIs(port.rts, False)               # reset sequence ends with RTS inactive
         return code, out, report
 
     def test_factory_regex(self):
-        """Das Muster trifft die Zeile und liefert die sechs Felder."""
+        """The pattern matches the line and yields the six fields."""
         m = self.mod.FACTORY_RE.search(self.factory_line())
-        self.assertEqual(m.groups(), ("00464E5400000001", "esp32-0011223344aa", "HW1.0", self.VERSION,
+        self.assertEqual(m.groups(), ("00464E5400000001", "esp32-0011223344aa", "HW2.0", self.VERSION,
                                       str(self.manifest["build_version"]), "factory"))
         self.assertIsNone(self.mod.FACTORY_RE.search("FACTORY-ID serial=xyz device_id=a hw=b fw=c build=1 src=d"))
 
     def test_pass(self):
-        """Passende Zeile: Exit 0, Status passed, Bericht und Logzeile."""
+        """Matching line: exit 0, status passed, report and log line."""
         code, out, report = self.verify(self.BOOT + ["I (100) boot: ok", self.factory_line()])
         self.assertEqual(code, 0, out)
         self.assertEqual(self.status(), "passed")
@@ -1335,8 +1334,8 @@ class VerifyDevice(Production):
         self.assertRegex(log, rf"FNT-000001 PASS fw={re.escape(self.VERSION)} build=\d+ checks=7/7\n$")
 
     def test_mismatch_fails(self):
-        """Identitaet aus dem Fallback statt aus der Factory-Partition und eine
-        falsche Firmware-Version fallen durch."""
+        """Identity from the fallback instead of the factory partition and a
+        wrong firmware version fail."""
         code, out, report = self.verify(self.BOOT + [self.factory_line(src="fallback", fw="0.0.1")])
         self.assertEqual(code, 1, out)
         self.assertEqual(self.status(), "failed")
@@ -1345,7 +1344,7 @@ class VerifyDevice(Production):
         self.assertEqual(report["checks"]["serial"], "OK")
 
     def test_timeout_without_factory_line(self):
-        """Keine FACTORY-ID-Zeile im Zeitfenster: FAIL."""
+        """No FACTORY-ID line within the time window: FAIL."""
         code, out, report = self.verify(self.BOOT + ["I (100) boot: ok"])
         self.assertEqual(code, 1, out)
         self.assertEqual(self.status(), "failed")
@@ -1353,7 +1352,7 @@ class VerifyDevice(Production):
         self.assertEqual(report["log_tail"][-1], "I (100) boot: ok")
 
     def test_boot_loop(self):
-        """Mehr als drei Resets vor der FACTORY-ID-Zeile: FAIL ohne Warten."""
+        """More than three resets before the FACTORY-ID line: FAIL without waiting."""
         start = time.monotonic()
         code, out, report = self.verify(["rst:0xc (RTC_SW_CPU_RST),boot:0x8"] * 4 + [self.factory_line()])
         self.assertEqual(code, 1, out)
@@ -1361,7 +1360,7 @@ class VerifyDevice(Production):
         self.assertTrue(report["checks"]["boot_loop"].startswith("FAIL"))
 
     def test_expect_connect(self):
-        """--expect-connect wartet zusaetzlich auf die Server-Session."""
+        """--expect-connect also waits for the server session."""
         code, out, report = self.verify(self.BOOT + [self.factory_line(), "I (9000) com: " + self.mod.READY_MARKER],
                                         "--expect-connect")
         self.assertEqual(code, 0, out)
@@ -1372,7 +1371,7 @@ class VerifyDevice(Production):
         self.assertEqual(report["checks"]["serial"], "OK")
 
     def test_unknown_device(self):
-        """Geraet ohne Manifest bzw. Datensatz wird nicht geprueft."""
+        """A device without manifest or record is not checked."""
         self.db["devices"] = []
         self.save_db()
         with mock.patch.object(self.mod.serial, "Serial", FakeSerial([])) as port:
@@ -1382,21 +1381,21 @@ class VerifyDevice(Production):
 
 
 class SelftestMonitor(unittest.TestCase):
-    """Exit-Codes der Selbsttest-Auswertung."""
+    """Exit codes of the self-test evaluation."""
 
     def setUp(self):
-        """Werkzeug laden."""
+        """Load the tool."""
         self.mod = load_serial_tool(self, "selftest_monitor")
 
     def monitor(self, lines, *extra):
-        """main() gegen die vorbereiteten Zeilen; liefert (Code, Ausgabe, Port)."""
+        """main() against the prepared lines; returns (code, output, port)."""
         port = FakeSerial(lines)
         with mock.patch.object(self.mod.serial, "Serial", port), mock.patch.object(self.mod.time, "sleep"):
             code, out = call_main(self.mod, ["--port", "/dev/null-test", "--timeout", "0.3", *extra])
         return code, out, port
 
     def test_pass_and_fail(self):
-        """PASS -> 0, FAIL -> 1; nur SELFTEST-Zeilen werden ausgegeben."""
+        """PASS -> 0, FAIL -> 1; only SELFTEST lines are printed."""
         code, out, port = self.monitor(["ESP-ROM:esp32s3", "I (1) boot: x", "SELFTEST 3/12 ok", "SELFTEST PASS"])
         self.assertEqual(code, 0)
         self.assertEqual(out.splitlines(), ["SELFTEST 3/12 ok", "SELFTEST PASS"])
@@ -1406,37 +1405,37 @@ class SelftestMonitor(unittest.TestCase):
         self.assertNotIn("SELFTEST PASS", out)
 
     def test_all_and_no_reset(self):
-        """--all gibt jede Zeile aus, --no-reset laesst DTR/RTS in Ruhe;
-        ungueltiges UTF-8 stoert nicht."""
+        """--all prints every line, --no-reset leaves DTR/RTS alone; invalid
+        UTF-8 does no harm."""
         code, out, port = self.monitor([b"\xff\xfe boot\r\n", "SELFTEST PASS"], "--all", "--no-reset")
         self.assertEqual(code, 0)
         self.assertEqual(len(out.splitlines()), 2)
         self.assertIsNone(port.rts)
 
     def test_timeout(self):
-        """Kein Ergebnis im Zeitfenster -> 2, mit Hinweis, wenn kein Boot-Log kam."""
-        code, out, _ = self.monitor(["I (1) irgendwas"])
+        """No result within the time window -> 2, with a hint when no boot log came."""
+        code, out, _ = self.monitor(["I (1) something"])
         self.assertEqual(code, 2)
-        self.assertIn("Timeout", out)
-        self.assertIn("kein Boot-Log", out)
+        self.assertIn("timeout", out)
+        self.assertIn("no boot log", out)
         code, out, _ = self.monitor(["rst:0x1 (POWERON),boot:0x8"])
         self.assertEqual(code, 2)
-        self.assertNotIn("kein Boot-Log", out)
+        self.assertNotIn("no boot log", out)
 
     def test_port_not_available(self):
-        """Laesst sich der Port nicht oeffnen -> 2."""
+        """If the port cannot be opened -> 2."""
         error = self.mod.serial.SerialException
-        with mock.patch.object(self.mod.serial, "Serial", side_effect=error("weg")):
+        with mock.patch.object(self.mod.serial, "Serial", side_effect=error("gone")):
             code, out = call_main(self.mod, ["--port", "/dev/null-test"])
         self.assertEqual(code, 2)
-        self.assertIn("nicht offen", out)
+        self.assertIn("cannot open", out)
 
 
 class NoStrayFiles(unittest.TestCase):
-    """Die Tests arbeiten nur in Temp-Verzeichnissen."""
+    """The tests only work in temp directories."""
 
     def test_tools_import_does_not_touch_the_repository(self):
-        """Laden der importierbaren Werkzeuge erzeugt keine Dateien in tools/."""
+        """Loading the importable tools creates no files in tools/."""
         before = sorted(p.name for p in TOOLS.iterdir())
         for name in ("build_release", "create_devices", "flash_device", "gen_factory_nvs",
                      "register_server_devices", "build_device"):

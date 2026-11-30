@@ -2,16 +2,12 @@
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
  * Host test of src/device/hal.c against simulated drivers (ADS1115 on the
- * mock I2C bus, LEDC, GPIO, chip temperature sensor): pin map selection by
- * hardware revision and its pinning in hal_setup, the bring-up sequence and
- * its fatal/non-fatal errors, the ADC burst (trimmed mean, degraded bursts,
+ * mock I2C bus, LEDC, GPIO, chip temperature sensor): the fixed pin map of
+ * the 24-V board (independent of the factory hw_rev), the bring-up sequence
+ * and its fatal/non-fatal errors, the ADC burst (trimmed mean, degraded bursts,
  * conversion timeout, noise figure, rate-limited error log), the voltage
  * divider, the pressure curve with runtime calibration, and the relay
  * (duty, commanded state, driver errors).
- *
- * The pin map is pinned for the rest of the process by hal_setup, so the
- * runner starts this test twice: without argument (devkit, HW1) and with
- * "hw2" (24-V board).
  */
 #include <math.h>
 #include <stdarg.h>
@@ -21,17 +17,12 @@
 #include "status_led.h"
 #include "factory_config.h"
 #include "debug.h"
-#include "freertos/FreeRTOS.h"
 #include "driver/i2c_master.h"
 #include "driver/ledc.h"
 #include "driver/temperature_sensor.h"
-#include "esp_cpu.h"
-#include "esp_pm.h"
 #include "esp_rom_sys.h"
 #include "esp_timer.h"
-#include "soc/gpio_reg.h"
 
-int     g_mock_crit_depth;
 int64_t g_mock_time_us = 1000000;
 
 /* ---- board identity -------------------------------------------------------- */
@@ -110,25 +101,8 @@ esp_err_t gpio_set_direction(gpio_num_t p, gpio_mode_t m) { s_abOut[p] = (m == G
 esp_err_t gpio_set_level(gpio_num_t p, uint32_t l) { s_aslLevel[p] = (int)l; return ESP_OK; }
 int gpio_get_level(gpio_num_t p) { return s_aslLevel[p]; }
 
-/* ---- WS2812 blanking: register writes, cycle counter, PM lock ---------------- */
-static struct { int slSet, slClr, slSetBank1; uint32_t ulLastMask; int slMaxCrit; uint32_t ulCycles;
-                int slLockAcq, slLockRel, slLockDel; } rgb;
-void mock_reg_write(uint32_t reg, uint32_t val)
-{
-    if (g_mock_crit_depth > rgb.slMaxCrit) rgb.slMaxCrit = g_mock_crit_depth;
-    rgb.ulLastMask = val;
-    if (reg == GPIO_OUT_W1TS_REG || reg == GPIO_OUT1_W1TS_REG) rgb.slSet++; else rgb.slClr++;
-    if (reg == GPIO_OUT1_W1TS_REG) rgb.slSetBank1++;
-}
-uint32_t esp_cpu_get_cycle_count(void) { return rgb.ulCycles += 16; }
+/* ---- ROM busy-wait ------------------------------------------------------------ */
 void esp_rom_delay_us(uint32_t us) { g_mock_time_us += us; }
-uint32_t esp_rom_get_cpu_ticks_per_us(void) { return 160; }
-esp_err_t esp_pm_configure(const void *c) { (void)c; return ESP_OK; }
-esp_err_t esp_pm_lock_create(esp_pm_lock_type_t t, int a, const char *n, esp_pm_lock_handle_t *h)
-{ (void)t; (void)a; (void)n; *h = (esp_pm_lock_handle_t)&rgb; return ESP_OK; }
-esp_err_t esp_pm_lock_acquire(esp_pm_lock_handle_t h) { (void)h; rgb.slLockAcq++; return ESP_OK; }
-esp_err_t esp_pm_lock_release(esp_pm_lock_handle_t h) { (void)h; rgb.slLockRel++; return ESP_OK; }
-esp_err_t esp_pm_lock_delete(esp_pm_lock_handle_t h)  { (void)h; rgb.slLockDel++; return ESP_OK; }
 
 /* ---- status LED + logging ----------------------------------------------------- */
 static struct { int slInit, slRelayCalls; bool bRelay; } sl;
@@ -235,21 +209,12 @@ static void test_pressure_curve(float flVdiv)
     TCHECK(near(bar, 0.0f, 0.02f), "0.5 V -> 0 bar (%.3f)", bar);
     READ(2500.0f);
     TCHECK(near(bar, flRange / 2.0f, 0.02f), "2.5 V -> half range %.2f bar (%.3f)", flRange / 2.0f, bar);
-    if (flVdiv < 1.0f) {
-        READ(4500.0f);
-        TCHECK(near(bar, flRange, 0.02f), "4.5 V -> full range %.2f bar (%.3f)", flRange, bar);
-    } else {
-        /* Without a divider the ADC input range (4.096 V) ends below the
-         * sensor's 4.5 V: 4.0 V is the highest value checked here. */
-        READ(4000.0f);
-        TCHECK(near(bar, flRange * 3.5f / 4.0f, 0.02f), "4.0 V -> 7/8 of the range (%.3f)", bar);
-    }
+    READ(4500.0f);
+    TCHECK(near(bar, flRange, 0.02f), "4.5 V -> full range %.2f bar (%.3f)", flRange, bar);
     READ(300.0f);
     TCHECK(bar == 0.0f, "below 0.5 V clamps to 0 bar");
-    if (flVdiv < 1.0f) {                        /* only reachable behind the divider */
-        READ(5000.0f);
-        TCHECK(near(bar, flRange, 1e-3f), "above 4.5 V clamps to the range (%.3f)", bar);
-    }
+    READ(5000.0f);
+    TCHECK(near(bar, flRange, 1e-3f), "above 4.5 V clamps to the range (%.3f)", bar);
 
     hal_pressure_calibration_set(10.0f, 1.0f, 0);
     READ(2500.0f);
@@ -301,25 +266,29 @@ static void test_chip_temp(bool bInstalled)
     ts.eReadRet = ESP_OK;
 }
 
-/* ---- devkit (HW1) -------------------------------------------------------------- */
-static int run_hw1(void)
+/* ---- 24-V board ------------------------------------------------------------------ */
+int main(void)
 {
-    strcpy(s_stFc.hw_rev, "HW1.0");
-    const hal_pins_t *p = hal_pins();
-    TCHECK(p->eSsr == GPIO_NUM_5 && p->eI2cSda == GPIO_NUM_8 && p->eI2cScl == GPIO_NUM_7,
-           "HW1 pin map (SSR 5, I2C 8/7)");
-    TCHECK(p->eLedRed == GPIO_NUM_NC && p->eCanTx == GPIO_NUM_NC && p->flSensorVdiv == 1.0f && !hal_can_available(),
-           "HW1: no LEDs, no CAN, no divider");
-    strcpy(s_stFc.hw_rev, "");
-    TCHECK(hal_pins() == p, "empty hw_rev resolves to HW1");
     strcpy(s_stFc.hw_rev, "HW2.1");
-    TCHECK(hal_pins() != p && hal_pins()->eSsr == GPIO_NUM_7, "before hal_setup the map follows the hw_rev");
-    strcpy(s_stFc.hw_rev, "HW1.0");
+    const hal_pins_t *p = hal_pins();
+    TCHECK(p->eSsr == GPIO_NUM_7 && p->eI2cSda == GPIO_NUM_17 && p->eI2cScl == GPIO_NUM_18,
+           "pin map (SSR 7, I2C 17/18)");
+    TCHECK(p->eLedRed == GPIO_NUM_15 && p->eLedGreen == GPIO_NUM_16 && p->eCanTx == GPIO_NUM_5 &&
+           p->eCanRx == GPIO_NUM_4 && p->eCanStby == GPIO_NUM_21 && hal_can_available(), "LEDs 15/16, CAN 5/4, standby 21");
+    TCHECK(near(p->flSensorVdiv, 0.6f, 1e-6f), "input divider 0.6");
 
-    /* before hal_setup: relay write goes to the driver, chip sensor absent */
+    /* the hw_rev is identity only: it never selects another pin map */
+    strcpy(s_stFc.hw_rev, "");
+    TCHECK(hal_pins() == p && hal_pins()->eSsr == GPIO_NUM_7 && hal_can_available(), "empty hw_rev: board pin map");
+    strcpy(s_stFc.hw_rev, "HW1.0");
+    TCHECK(hal_pins() == p && hal_pins()->eSsr == GPIO_NUM_7 && hal_can_available(), "hw_rev HW1.0: board pin map");
+    strcpy(s_stFc.hw_rev, "garbage");
+    TCHECK(hal_pins() == p && hal_pins()->eI2cSda == GPIO_NUM_17, "unknown hw_rev: board pin map");
+
+    /* before hal_setup: chip sensor absent */
     test_chip_temp(false);
 
-    /* fatal: I2C bus */
+    /* fatal: I2C bus, ADS1115 device, LEDC */
     adc.eBusRet = ESP_FAIL;
     TCHECK(!hal_setup(), "I2C bus error is fatal");
     adc.eBusRet = ESP_OK; adc.eAddRet = ESP_FAIL;
@@ -330,84 +299,42 @@ static int run_hw1(void)
     TCHECK(!hal_setup(), "LEDC channel error is fatal");
     led.eChanRet = ESP_OK;
 
-    /* regular bring-up, chip sensor failing (non-fatal) */
-    memset(&rgb, 0, sizeof rgb); memset(s_aslResets, 0, sizeof s_aslResets);
+    /* regular bring-up with a non-"HW2" hw_rev, chip sensor failing (non-fatal) */
+    memset(s_aslResets, 0, sizeof s_aslResets);
     adc.slProbes = 0; adc.usProbeHit = 0x48; sl.slInit = 0;
+    s_aslLevel[21] = 0;
     ts.eInstRet = ESP_FAIL;
     TCHECK(hal_setup(), "bring-up succeeds without the chip temperature sensor");
     test_chip_temp(false);
     ts.eInstRet = ESP_OK;
+    strcpy(s_stFc.hw_rev, "HW2.1");
     TCHECK(hal_setup(), "bring-up succeeds");
-    TCHECK(adc.stBusCfg.sda_io_num == GPIO_NUM_8 && adc.stBusCfg.scl_io_num == GPIO_NUM_7 &&
-           adc.stDevCfg.device_address == 0x48, "I2C on 8/7, ADS1115 at 0x48");
-    TCHECK(led.stCh.gpio_num == GPIO_NUM_5 && led.stCh.duty == 0 && led.ulApplied == 0 && led.stTm.freq_hz == 1000,
-           "SSR on IO5, starts with duty 0 (pump off)");
+    TCHECK(adc.slProbes == 2 * 112, "I2C scan probes 0x08..0x77 on every bring-up (%d)", adc.slProbes);
+    TCHECK(adc.stBusCfg.sda_io_num == GPIO_NUM_17 && adc.stBusCfg.scl_io_num == GPIO_NUM_18 &&
+           adc.stDevCfg.device_address == 0x48, "I2C on 17/18, ADS1115 at 0x48");
+    TCHECK(led.stCh.gpio_num == GPIO_NUM_7 && led.stCh.duty == 0 && led.ulApplied == 0 && led.stTm.freq_hz == 1000,
+           "SSR on IO7, starts with duty 0 (pump off)");
     TCHECK(sl.slInit == 2, "status LEDs initialised");
-    /* WS2812 blanking: 3 pins x 3 frames x 96 zero bits, inside a critical section */
-    TCHECK(rgb.slSet == 2 * 3 * 3 * 96 && rgb.slClr == rgb.slSet && rgb.slMaxCrit == 1 && g_mock_crit_depth == 0,
-           "RGB LED blanked on 48/38/21 (%d bit writes per setup), critical section balanced", rgb.slSet / 2);
-    TCHECK(rgb.slSetBank1 == 2 * 2 * 3 * 96 && rgb.ulLastMask == (1u << 21), "GPIO 48/38 use the upper bank, 21 the lower");
-    TCHECK(rgb.slLockAcq == rgb.slLockRel && rgb.slLockDel == rgb.slLockAcq && rgb.slLockAcq == 6, "frequency lock balanced");
-    TCHECK(s_aslLevel[48] == 0 && s_aslLevel[38] == 0 && s_aslLevel[21] == 0, "RGB data pins left LOW");
-    TCHECK(s_abOut[1] && s_aslLevel[1] == 1 && s_abOut[47] && s_aslLevel[47] == 1 && s_abOut[18] && s_aslLevel[18] == 1,
-           "unused pins parked HIGH");
-    TCHECK(s_abOut[4] && s_aslLevel[4] == 1, "IO4 has no function on the devkit: parked HIGH");
-    TCHECK(s_aslResets[5] == 0 && s_aslResets[7] == 0 && s_aslResets[8] == 0 &&
-           s_aslResets[19] == 0 && s_aslResets[20] == 0 && s_aslResets[0] == 0 && s_aslResets[3] == 0,
-           "functional pins (SSR, I2C, USB, strapping) are not touched");
-
-    /* pinned: a later change of the hw_rev string no longer changes the map */
-    strcpy(s_stFc.hw_rev, "HW2.1");
-    TCHECK(hal_pins() == p && !hal_can_available(), "pin map pinned by hal_setup");
-    hal_can_standby_set(true);
-    TCHECK(s_aslResets[21] == 2 /* the two blanking passes only */, "no CAN standby pin on HW1: no-op");
-
-    test_adc_burst(1.0f);
-    test_pressure_curve(1.0f);
-    test_error_log_rate();
-    test_relay();
-    test_chip_temp(true);
-    return tcheck_summary("hal (HW1)");
-}
-
-/* ---- 24-V board (HW2) ------------------------------------------------------------ */
-static int run_hw2(void)
-{
-    strcpy(s_stFc.hw_rev, "HW2.1");
-    const hal_pins_t *p = hal_pins();
-    TCHECK(p->eSsr == GPIO_NUM_7 && p->eI2cSda == GPIO_NUM_17 && p->eI2cScl == GPIO_NUM_18,
-           "HW2 pin map (SSR 7, I2C 17/18)");
-    TCHECK(p->eLedRed == GPIO_NUM_15 && p->eLedGreen == GPIO_NUM_16 && p->eCanTx == GPIO_NUM_5 &&
-           p->eCanRx == GPIO_NUM_4 && p->eCanStby == GPIO_NUM_21 && hal_can_available(), "HW2: LEDs 15/16, CAN 5/4, standby 21");
-    TCHECK(near(p->flSensorVdiv, 0.6f, 1e-6f), "HW2: input divider 0.6");
-
-    memset(&rgb, 0, sizeof rgb); memset(s_aslResets, 0, sizeof s_aslResets);
-    s_aslLevel[21] = 0;
-    TCHECK(hal_setup(), "bring-up succeeds");
-    TCHECK(rgb.slSet == 0, "no RGB blanking on HW2");
     TCHECK(s_abOut[21] && s_aslLevel[21] == 1, "CAN transceiver parked in standby (IO21 HIGH)");
-    TCHECK(adc.stBusCfg.sda_io_num == GPIO_NUM_17 && adc.stBusCfg.scl_io_num == GPIO_NUM_18 && led.stCh.gpio_num == GPIO_NUM_7,
-           "I2C on 17/18, SSR on IO7");
-    TCHECK(s_abOut[8] && s_aslLevel[8] == 1 && s_abOut[48] && s_aslLevel[48] == 1 && s_abOut[6] && s_aslLevel[6] == 1,
-           "HW2 unused pins parked HIGH (incl. the unrouted IO6)");
+    TCHECK(s_abOut[8] && s_aslLevel[8] == 1 && s_abOut[48] && s_aslLevel[48] == 1 && s_abOut[6] && s_aslLevel[6] == 1 &&
+           s_abOut[19] && s_aslLevel[19] == 1 && s_abOut[20] && s_aslLevel[20] == 1 && s_abOut[38] && s_aslLevel[38] == 1,
+           "unused pins parked HIGH (incl. the unrouted IO6 and the USB pins 19/20)");
     TCHECK(s_aslResets[4] == 0 && s_aslResets[5] == 0 && s_aslResets[15] == 0 && s_aslResets[16] == 0 &&
            s_aslResets[17] == 0 && s_aslResets[18] == 0 && s_aslResets[7] == 0,
            "CAN, LED, I2C and SSR pins are not parked");
+    TCHECK(s_aslResets[0] == 0 && s_aslResets[3] == 0 && s_aslResets[45] == 0 && s_aslResets[46] == 0 &&
+           s_aslResets[43] == 0 && s_aslResets[44] == 0, "strapping and UART0 console pins are not touched");
     hal_can_standby_set(false);
     TCHECK(s_abOut[21] && s_aslLevel[21] == 0, "standby released: IO21 LOW");
     hal_can_standby_set(true);
     TCHECK(s_aslLevel[21] == 1, "standby again: IO21 HIGH");
     strcpy(s_stFc.hw_rev, "HW1.0");
-    TCHECK(hal_pins() == p, "pin map pinned by hal_setup");
+    TCHECK(hal_pins() == p, "pin map unchanged after hal_setup");
 
     test_adc_burst(0.6f);
     test_pressure_curve(0.6f);
+    test_error_log_rate();
     test_relay();
     test_chip_temp(true);
-    return tcheck_summary("hal (HW2)");
-}
-
-int main(int argc, char **argv)
-{
-    return (argc > 1 && !strcmp(argv[1], "hw2")) ? run_hw2() : run_hw1();
+    return tcheck_summary("hal");
 }

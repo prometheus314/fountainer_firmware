@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 //
-// Szenario-Registry und CLI: Namen eindeutig, jedes Szenario rechnet 300 s
-// ohne Ausreisser, Overrides greifen, Fehleingaben werden abgewiesen.
+// Scenario registry and CLI: names unique, every scenario computes 300 s
+// without outliers, overrides take effect, bad input is rejected.
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,7 +15,7 @@
 using namespace fountainer::sim;
 using Catch::Approx;
 
-TEST_CASE("alle Grundszenarien und die Zusatzszenarien sind registriert und eindeutig")
+TEST_CASE("all basic scenarios and the additional scenarios are registered and unique")
 {
     std::set<std::string> names;
     for (const auto& s : all_scenarios()) {
@@ -34,7 +34,7 @@ TEST_CASE("alle Grundszenarien und die Zusatzszenarien sind registriert und eind
     CHECK(scenario_table().find("fault2-periodic-drop") != std::string::npos);
 }
 
-TEST_CASE("jedes Szenario laeuft 300 s mit Relais-Hysterese ohne NaN und im Band 0..6000 mbar")
+TEST_CASE("every scenario runs 300 s with relay hysteresis without NaN and within 0..6000 mbar")
 {
     for (const auto& s : all_scenarios()) {
         INFO(s.name);
@@ -56,7 +56,7 @@ TEST_CASE("jedes Szenario laeuft 300 s mit Relais-Hysterese ohne NaN und im Band
     }
 }
 
-TEST_CASE("CLI: Pflichtangaben, Flags, Werte mit und ohne '='")
+TEST_CASE("CLI: mandatory arguments, flags, values with and without '='")
 {
     auto r = parse_cli({"--config", "c.json", "--scenario=fault2-periodic-drop", "--period", "20", "--hold=5",
                         "--drop-to", "1200", "--rate", "400", "--auto", "--csv", "out.csv", "--tick-ms", "250",
@@ -77,14 +77,14 @@ TEST_CASE("CLI: Pflichtangaben, Flags, Werte mit und ohne '='")
     CHECK(r.options.verbose);
     CHECK(r.options.seed == 9);
 
-    CHECK_FALSE(parse_cli({}).error.empty());                                  // --config fehlt
+    CHECK_FALSE(parse_cli({}).error.empty());                                  // --config missing
     CHECK(parse_cli({"--dry-run"}).error.empty());
     CHECK(parse_cli({"--list"}).error.empty());
     CHECK(parse_cli({"--help"}).options.help);
-    CHECK_FALSE(parse_cli({"--config", "c", "--tick-ms", "100"}).error.empty());   // Rate-Budget
+    CHECK_FALSE(parse_cli({"--config", "c", "--tick-ms", "100"}).error.empty());   // rate budget
     CHECK_FALSE(parse_cli({"--config", "c", "--bogus"}).error.empty());
     CHECK_FALSE(parse_cli({"--config", "c", "--noise", "abc"}).error.empty());
-    CHECK_FALSE(parse_cli({"--config", "c", "--noise"}).error.empty());           // Wert fehlt
+    CHECK_FALSE(parse_cli({"--config", "c", "--noise"}).error.empty());           // value missing
     CHECK_FALSE(parse_cli({"--dry-run", "--speed", "0"}).error.empty());
     CHECK(parse_cli({"--config", "c", "--manual-on"}).options.mode == PumpMode::ManualOn);
     CHECK(parse_cli({"--config", "c", "--off"}).options.mode == PumpMode::Off);
@@ -100,7 +100,7 @@ TEST_CASE("CLI: Pflichtangaben, Flags, Werte mit und ohne '='")
     CHECK_FALSE(parse_cli({"--config", "c", "--set-limits", "0:20"}).error.empty());
 }
 
-TEST_CASE("Overrides: nur gesetzte Werte ersetzen die Szenario-Defaults, --period trifft das aktive Muster")
+TEST_CASE("overrides: only values that are set replace the scenario defaults, --period hits the active pattern")
 {
     const Scenario& f2 = *find_scenario("fault2-periodic-drop");
     Options o;
@@ -108,7 +108,7 @@ TEST_CASE("Overrides: nur gesetzte Werte ersetzen die Szenario-Defaults, --perio
     o.noise = 20.0;
     ModelParams p = apply_overrides(f2.params, o);
     CHECK(p.drop_period_s == Approx(45.0));
-    CHECK(p.wave_period_s == Approx(f2.params.wave_period_s));   // keine Welle -> unberuehrt
+    CHECK(p.wave_period_s == Approx(f2.params.wave_period_s));   // no wave -> untouched
     CHECK(p.noise_mbar == Approx(20.0));
     CHECK(p.drop_to_mbar == Approx(1500.0));
 
@@ -121,7 +121,7 @@ TEST_CASE("Overrides: nur gesetzte Werte ersetzen die Szenario-Defaults, --perio
     both.period = 7.0;
     ModelParams n = apply_overrides(find_scenario("normal")->params, both);
     CHECK(n.wave_period_s == Approx(7.0));
-    CHECK(n.drop_period_s == Approx(7.0));   // beides ungenutzt -> beides gesetzt (harmlos)
+    CHECK(n.drop_period_s == Approx(7.0));   // both unused -> both set (harmless)
 
     Options rates;
     rates.plateau = 4000.0; rates.rate_up = 50.0; rates.coast = 2.0; rates.break_after = 5.0; rates.glitch_period = 3.0;
@@ -136,7 +136,7 @@ TEST_CASE("Overrides: nur gesetzte Werte ersetzen die Szenario-Defaults, --perio
 
 namespace {
 
-// Faehrt ein Szenario `seconds` lang mit festem Relaiszustand (Takt 0,1 s).
+// Runs a scenario for `seconds` with a fixed relay state (tick 0.1 s).
 void run_for(PressureModel& m, double seconds, bool relay)
 {
     const int steps = static_cast<int>(std::lround(seconds / 0.1));
@@ -145,7 +145,7 @@ void run_for(PressureModel& m, double seconds, bool relay)
 
 }  // namespace
 
-TEST_CASE("Szenario-Parameter: jedes Szenario traegt genau seine dokumentierte Abweichung")
+TEST_CASE("scenario parameters: every scenario carries exactly its documented deviation")
 {
     const ModelParams d;
     CHECK(find_scenario("normal")->params.plateau_mbar == Approx(d.plateau_mbar));
@@ -161,7 +161,7 @@ TEST_CASE("Szenario-Parameter: jedes Szenario traegt genau seine dokumentierte A
     CHECK(f2.drop_period_s == Approx(30.0));
     CHECK(f2.drop_to_mbar == Approx(1500.0));
     CHECK(f2.drop_hold_s == Approx(10.0));
-    // Abfall + Halten + Rueckweg muessen in eine Periode passen.
+    // Fall + hold + way back must fit into one period.
     CHECK(2.0 * (f2.plateau_mbar - f2.drop_to_mbar) / f2.drop_rate + f2.drop_hold_s < f2.drop_period_s);
 
     CHECK(find_scenario("fault3-dead")->params.dead);
@@ -178,7 +178,7 @@ TEST_CASE("Szenario-Parameter: jedes Szenario traegt genau seine dokumentierte A
     CHECK(find_scenario("fast-cycle")->params.rate_up == Approx(3000.0));
     CHECK(find_scenario("fast-cycle")->params.rate_down == Approx(3000.0));
 
-    // Nur fault3-dead ist tot, nur relay-stuck klemmt; Raten und Niveaus sind ueberall sinnvoll.
+    // Only fault3-dead is dead, only relay-stuck is stuck; rates and levels are sensible everywhere.
     for (const auto& s : all_scenarios()) {
         INFO(s.name);
         CHECK(s.params.dead == (s.name == "fault3-dead"));
@@ -191,7 +191,7 @@ TEST_CASE("Szenario-Parameter: jedes Szenario traegt genau seine dokumentierte A
     }
 }
 
-TEST_CASE("Szenario-Verhalten bei Dauer-EIN: Kennphase und Druckniveau je Szenario")
+TEST_CASE("scenario behaviour with permanent ON: characteristic phase and pressure level per scenario")
 {
     {
         PressureModel m{find_scenario("pipebreak")->params};
@@ -203,7 +203,7 @@ TEST_CASE("Szenario-Verhalten bei Dauer-EIN: Kennphase und Druckniveau je Szenar
     }
     {
         PressureModel m{find_scenario("fault2-periodic-drop")->params};
-        run_for(m, 3460.0 / 500.0 + 30.0 + 4.0 + 5.0, true);   // 5 s in der Haltephase
+        run_for(m, 3460.0 / 500.0 + 30.0 + 4.0 + 5.0, true);   // 5 s into the hold phase
         CHECK(m.phase() == Phase::DropHold);
         CHECK(m.output() == Approx(1500.0));
     }
@@ -226,7 +226,7 @@ TEST_CASE("Szenario-Verhalten bei Dauer-EIN: Kennphase und Druckniveau je Szenar
         PressureModel m{find_scenario("sensor-glitch")->params};
         run_for(m, 14.5, true);
         CHECK(m.output() == Approx(3500.0));
-        run_for(m, 1.0, true);                                  // t = 15,5 s
+        run_for(m, 1.0, true);                                  // t = 15.5 s
         CHECK(m.phase() == Phase::Glitch);
         CHECK(m.output() == 0.0);
     }
@@ -246,7 +246,7 @@ TEST_CASE("Szenario-Verhalten bei Dauer-EIN: Kennphase und Druckniveau je Szenar
         CHECK(hi == Approx(p.wave_high_mbar).margin(2.0));
     }
     {
-        // leak: nach AUS dauert der Abbau (3500 - 40) / 20 = 173 s.
+        // leak: after OFF the decay takes (3500 - 40) / 20 = 173 s.
         PressureModel m{find_scenario("leak")->params};
         run_for(m, 10.0, true);
         run_for(m, 100.0, false);
@@ -258,7 +258,7 @@ TEST_CASE("Szenario-Verhalten bei Dauer-EIN: Kennphase und Druckniveau je Szenar
     }
 }
 
-TEST_CASE("scenario_table: ein Block je Szenario, Namenszeilen passen zum Filter des Dry-Run-Smoke")
+TEST_CASE("scenario_table: one block per scenario, name lines match the filter of the dry-run smoke test")
 {
     const std::string table = scenario_table();
     std::size_t name_lines = 0, behaviour = 0, expectation = 0, pos = 0;
@@ -274,15 +274,15 @@ TEST_CASE("scenario_table: ein Block je Szenario, Namenszeilen passen zum Filter
             CHECK(find_scenario(name) != nullptr);
             name_lines++;
         }
-        if (line.find("Verhalten:") != std::string::npos) behaviour++;
-        if (line.find("Erwartung:") != std::string::npos) expectation++;
+        if (line.find("Behaviour:") != std::string::npos) behaviour++;
+        if (line.find("Expectation:") != std::string::npos) expectation++;
     }
     CHECK(name_lines == all_scenarios().size());
     CHECK(behaviour == all_scenarios().size());
     CHECK(expectation == all_scenarios().size());
 }
 
-TEST_CASE("CLI: Zahlen muessen endlich sein und in den Zieltyp passen")
+TEST_CASE("CLI: numbers must be finite and fit the target type")
 {
     CHECK_FALSE(parse_cli({"--dry-run", "--speed", "nan"}).error.empty());
     CHECK_FALSE(parse_cli({"--dry-run", "--duration", "inf"}).error.empty());
@@ -302,7 +302,7 @@ TEST_CASE("CLI: Zahlen muessen endlich sein und in den Zieltyp passen")
     CHECK(ok.options.poll_ms == 250);
 }
 
-TEST_CASE("CLI: Grenzfaelle der Syntax und der Plausibilitaetspruefung")
+TEST_CASE("CLI: edge cases of the syntax and the plausibility check")
 {
     // Defaults
     auto d = parse_cli({"--dry-run"});
@@ -318,7 +318,7 @@ TEST_CASE("CLI: Grenzfaelle der Syntax und der Plausibilitaetspruefung")
     CHECK_FALSE(d.options.limits.has_value());
     CHECK_FALSE(d.options.plateau.has_value());
 
-    // Wert mit '=' im Wert, negativer Wert als eigenes Argument, letzter Wert gewinnt.
+    // Value containing '=', negative value as its own argument, last value wins.
     auto r = parse_cli({"--dry-run", "--csv=a=b.csv", "--break-to", "-5", "--rate", "400", "--rate-up=50",
                         "--plateau", "1", "--plateau", "2", "--certs-root", "/x", "--secrets-root=/y",
                         "--log-level", "debug", "--speed", "200", "--off", "--auto"});
@@ -335,13 +335,13 @@ TEST_CASE("CLI: Grenzfaelle der Syntax und der Plausibilitaetspruefung")
     CHECK(r.options.speed == Approx(200.0));
     CHECK(r.options.mode == PumpMode::Auto);
 
-    // --help/--list umgehen die Plausibilitaetspruefung, -h ist ein Alias.
+    // --help/--list bypass the plausibility check, -h is an alias.
     CHECK(parse_cli({"-h"}).options.help);
     CHECK(parse_cli({"--help", "--tick-ms", "100"}).error.empty());
     CHECK(parse_cli({"--list"}).options.list);
     CHECK(parse_cli({"--dry-run"}).options.dry_run);
 
-    // Abgewiesen: Flag mit Wert, Positionsargument, zu schneller Polltakt, negative Dauer/Zeitraffer.
+    // Rejected: flag with value, positional argument, poll period too fast, negative duration/time lapse.
     CHECK_FALSE(parse_cli({"--dry-run=1"}).error.empty());
     CHECK_FALSE(parse_cli({"--dry-run", "normal"}).error.empty());
     CHECK_FALSE(parse_cli({"--dry-run", "--poll-ms", "100"}).error.empty());
@@ -353,12 +353,12 @@ TEST_CASE("CLI: Grenzfaelle der Syntax und der Plausibilitaetspruefung")
     CHECK(parse_cli({"--dry-run", "--tick-ms", "250"}).error.empty());
     CHECK(parse_cli({"--dry-run", "--set-limits=0.5:10"}).error.empty());
 
-    // Die Fehlermeldung nennt die fragliche Option.
+    // The error message names the option in question.
     CHECK(parse_cli({"--dry-run", "--bogus"}).error.find("--bogus") != std::string::npos);
     CHECK(parse_cli({"--dry-run", "--noise"}).error.find("--noise") != std::string::npos);
 }
 
-TEST_CASE("usage: nennt jede Option, die der Parser kennt")
+TEST_CASE("usage: names every option the parser knows")
 {
     const std::string text = usage();
     for (const char* option : {"--config", "--scenario", "--auto", "--manual-on", "--off", "--tick-ms", "--poll-ms",
@@ -369,13 +369,13 @@ TEST_CASE("usage: nennt jede Option, die der Parser kennt")
                                "--break-after", "--break-to", "--glitch-period", "--glitch-len"}) {
         INFO(option);
         CHECK(text.find(option) != std::string::npos);
-        // ... und der Parser akzeptiert sie (Flags ohne, alle anderen mit Wert).
-        const bool known = parse_cli({"--list", option}).error.find("unbekannte Option") == std::string::npos;
+        // ... and the parser accepts it (flags without, all others with a value).
+        const bool known = parse_cli({"--list", option}).error.find("unknown option") == std::string::npos;
         CHECK(known);
     }
 }
 
-TEST_CASE("Overrides: die uebrigen Felder und --period bei Welle plus Einbruch")
+TEST_CASE("overrides: the remaining fields and --period with wave plus drop")
 {
     Options o;
     o.floor = 100.0; o.rate_down = 77.0; o.wave_high = 3900.0; o.drop_to = 900.0; o.drop_rate = 250.0;
@@ -390,7 +390,7 @@ TEST_CASE("Overrides: die uebrigen Felder und --period bei Welle plus Einbruch")
     CHECK(p.break_to_mbar == Approx(333.0));
     CHECK(p.glitch_len_s == Approx(0.5));
     CHECK(p.noise_mbar == 0.0);
-    // Ungesetzt bleibt Default.
+    // Unset stays at the default.
     CHECK(p.plateau_mbar == Approx(3500.0));
     CHECK(p.rate_up == Approx(500.0));
     CHECK(p.coast_s == 0.0);
@@ -398,13 +398,13 @@ TEST_CASE("Overrides: die uebrigen Felder und --period bei Welle plus Einbruch")
     CHECK(p.glitch_period_s == 0.0);
     CHECK_FALSE(p.dead);
 
-    // Leere Optionen aendern nichts.
+    // Empty options change nothing.
     const ModelParams& f2 = find_scenario("fault2-periodic-drop")->params;
     const ModelParams same = apply_overrides(f2, Options{});
     CHECK(same.drop_period_s == Approx(f2.drop_period_s));
     CHECK(same.plateau_mbar == Approx(f2.plateau_mbar));
 
-    // Welle UND Einbruch aktiv: --period setzt beide Perioden.
+    // Wave AND drop active: --period sets both periods.
     ModelParams both = f2;
     both.wave_high_mbar = 3800.0;
     Options period;
@@ -413,7 +413,7 @@ TEST_CASE("Overrides: die uebrigen Felder und --period bei Welle plus Einbruch")
     CHECK(q.wave_period_s == Approx(12.0));
     CHECK(q.drop_period_s == Approx(12.0));
 
-    // Die Welle kann auch erst durch --wave-high entstehen: dann trifft --period die Welle.
+    // The wave may also only arise from --wave-high: then --period hits the wave.
     Options wave;
     wave.wave_high = 3800.0; wave.period = 9.0;
     const ModelParams w = apply_overrides(ModelParams{}, wave);

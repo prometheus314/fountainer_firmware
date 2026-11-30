@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * On-Target-Selbsttest, siehe selftest.h. Pruefungen, die NUR auf dem
- * Target Sinn ergeben oder dort den echten Code (mbedTLS, cJSON, HAL,
- * Heap) treffen:
- *   1. Groessen-/Layout-Invarianten (_Static_assert + Laufzeit)
- *   2. Druckszenarien gegen die echte Zustandsmaschine (pump_scenarios)
- *   3. Datenpunkt-Constraints (dp_constraints_ok) auf dem geladenen Image
- *   4. Log-Ring + Druck-Ring Roundtrip (dieselben Pfade wie der Betrieb)
- *   5. Auth-Goldvektor (HMAC/SHA-256 ueber das Target-mbedTLS)
- *   6. HAL: Relais lesbar und AUS, Druckmessung liefert einen Wert
- *   7. Heap-Reserve nach der Initialisierung
+ * On-target self-test, see selftest.h. Checks that ONLY make sense on the
+ * target or exercise the real code there (mbedTLS, cJSON, HAL, heap):
+ *   1. Size/layout invariants (_Static_assert + run time)
+ *   2. Pressure scenarios against the real state machine (pump_scenarios)
+ *   3. Datapoint constraints (dp_constraints_ok) on the loaded image
+ *   4. Log ring + pressure ring round trip (same paths as in operation)
+ *   5. Auth golden vector (HMAC/SHA-256 via the target mbedTLS)
+ *   6. HAL: relay readable and OFF, pressure measurement returns a value
+ *   7. Heap reserve after initialisation
  */
 #if FW_SELFTEST
 
@@ -36,11 +35,11 @@
 
 #define TAG "selftest"
 
-/* ---- 1. Invarianten -------------------------------------------------- */
-_Static_assert(PS_TICK_MS == 200u, "Szenario-Tick muss dem Pumpenzyklus entsprechen");
-_Static_assert(PM_START_HISTORY >= 10, "Starts/h-Ring muss Fon_Max_Starts_Per_Hour (10) fassen");
-_Static_assert(sizeof(pressure_sample_t) == 12, "Druck-Sample ist 12 Byte (Wire-Format)");
-_Static_assert(LOG_RING_MAX_TEXT + 1 == 48, "Log-Text passt in log_record_t.strText[48]");
+/* ---- 1. Invariants --------------------------------------------------- */
+_Static_assert(PS_TICK_MS == 200u, "scenario tick must match the pump cycle");
+_Static_assert(PM_START_HISTORY >= 10, "starts/h ring must hold Fon_Max_Starts_Per_Hour (10)");
+_Static_assert(sizeof(pressure_sample_t) == 12, "pressure sample is 12 bytes (wire format)");
+_Static_assert(LOG_RING_MAX_TEXT + 1 == 48, "log text fits log_record_t.strText[48]");
 
 /* suite_invariants — size/layout invariants that must hold on the target.
  *
@@ -50,12 +49,12 @@ _Static_assert(LOG_RING_MAX_TEXT + 1 == 48, "Log-Text passt in log_record_t.strT
  */
 static void suite_invariants(void)
 {
-    TCHECK(sizeof(dp_image_t) == sizeof(g_dp_store.raw), "DP-Image und Raw-Block gleich gross (%u B)", (unsigned)sizeof(dp_image_t));
+    TCHECK(sizeof(dp_image_t) == sizeof(g_dp_store.raw), "DP image and raw block have the same size (%u B)", (unsigned)sizeof(dp_image_t));
     TCHECK(DP_COUNT > 100, "DP_COUNT=%d", (int)DP_COUNT);
-    TCHECK(PUMP_TASK_PERIOD_MS == 200, "Pumpenzyklus 200 ms");
+    TCHECK(PUMP_TASK_PERIOD_MS == 200, "pump cycle 200 ms");
 }
 
-/* ---- 2. Szenarien ----------------------------------------------------- */
+/* ---- 2. Scenarios ----------------------------------------------------- */
 /* suite_scenarios — run every pressure scenario against the real state machine.
  *
  * One check per scenario (ps_run + ps_check) plus a run-time budget of 5 s
@@ -72,10 +71,10 @@ static void suite_scenarios(void)
         ps_result_t r; char why[96];
         ps_run(&s[i], &r);
         bool ok = ps_check(&s[i], &r, why, sizeof why);
-        TCHECK(ok, "szenario %s: starts=%d fault=%d@%.1fs %s", s[i].name, r.cycles, (int)r.fault, r.fault_at_s, why);
+        TCHECK(ok, "scenario %s: starts=%d fault=%d@%.1fs %s", s[i].name, r.cycles, (int)r.fault, r.fault_at_s, why);
     }
     int64_t ms = (esp_timer_get_time() - t0) / 1000;
-    TCHECK(ms < 5000, "%u Szenarien in %lld ms", (unsigned)n, (long long)ms);
+    TCHECK(ms < 5000, "%u scenarios in %lld ms", (unsigned)n, (long long)ms);
 }
 
 /* ---- 3. Constraints --------------------------------------------------- */
@@ -93,16 +92,16 @@ static void suite_constraints(void)
     dp_lock(portMAX_DELAY);
     img = g_dp_store.img;
     dp_unlock();
-    TCHECK(dp_constraints_ok(&img, &bad), "geladenes DP-Image erfuellt die Constraints (%s)", bad ? bad : "-");
+    TCHECK(dp_constraints_ok(&img, &bad), "loaded DP image meets the constraints (%s)", bad ? bad : "-");
     dp_image_t broken = img;
     broken.Fon_Min_Pressure_img = broken.Fon_Max_Pressure_img + 1.0f;
-    TCHECK(!dp_constraints_ok(&broken, &bad) && bad && strstr(bad, "Pressure"), "Min>Max wird abgewiesen (%s)", bad ? bad : "-");
+    TCHECK(!dp_constraints_ok(&broken, &bad) && bad && strstr(bad, "Pressure"), "Min>Max is rejected (%s)", bad ? bad : "-");
     broken = img;
     broken.Fon_Alert_Low_Pressure_img = broken.Fon_Min_Pressure_img + 0.5f;
-    TCHECK(!dp_constraints_ok(&broken, &bad), "Alert_Low>Min wird abgewiesen (%s)", bad ? bad : "-");
+    TCHECK(!dp_constraints_ok(&broken, &bad), "Alert_Low>Min is rejected (%s)", bad ? bad : "-");
 }
 
-/* ---- 4. Ringe --------------------------------------------------------- */
+/* ---- 4. Rings --------------------------------------------------------- */
 /* suite_rings — log ring and pressure ring round trips on private buffers.
  *
  * Push/iterate one record, overflow the log ring (DROP_OLDEST bookkeeping
@@ -124,7 +123,7 @@ static void suite_rings(void)
            && strcmp(v.text, "selftest") == 0, "log_ring roundtrip");
     for (int i = 0; i < 200; i++) log_ring_push(&lr, 1, 1, (uint16_t)i, (uint32_t)i, NULL, 0, "fill");
     TCHECK(log_ring_overwritten(&lr) > 0 && log_ring_first_seq(&lr) + log_ring_count(&lr) == log_ring_next_seq(&lr),
-           "log_ring DROP_OLDEST konsistent (first %lu + count %u == next %lu)",
+           "log_ring DROP_OLDEST consistent (first %lu + count %u == next %lu)",
            (unsigned long)log_ring_first_seq(&lr), log_ring_count(&lr), (unsigned long)log_ring_next_seq(&lr));
 
     static pressure_sample_t st[8];
@@ -134,10 +133,10 @@ static void suite_rings(void)
     pressure_sample_t out[8];
     size_t n = pressure_ring_read_since(&pr, 0, out, 8);
     TCHECK(n == 8 && out[0].sequence == 3 && out[7].sequence == 10 && out[7].pressure_mbar == 1010 && pressure_ring_overwritten(&pr) == 2,
-           "pressure_ring: 10 Pushes in 8 Slots -> seq 3..10, 2 verdraengt");
+           "pressure_ring: 10 pushes into 8 slots -> seq 3..10, 2 overwritten");
 }
 
-/* ---- 5. Auth-Goldvektor (AUTH-CONTRACT.md) ----------------------------- */
+/* ---- 5. Auth golden vector (AUTH-CONTRACT.md) -------------------------- */
 /* suite_auth — golden vector of the message authentication on the target.
  *
  * Hex decode, canonical body hash, HMAC signature (target mbedTLS), verify,
@@ -150,12 +149,12 @@ static void suite_auth(void)
     static const char *KEYHEX = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
     static const char *EXP_BH = "df69a908821ed289cbaf08d81b4ae7369a6099afb684e1925890053cd255e9e2";
     static const char *EXP_MAC = "QsNu1LP0C0yOt5Gvftvbzg==";
-    static const char *DID = "esp32-a1b2c3d4e5f6";   /* Testvektor-Konstante, kein Ziel */
+    static const char *DID = "esp32-a1b2c3d4e5f6";   /* test-vector constant, not a target */
     static const char *SNONCE = "9f3aK2pL0xQ7sV4nB1dC8g==";
     static const char *CNONCE = "Yt8m1Q5fT3oQh2bJ0a9w7w==";
     uint8_t key[32];
     int kl = fp_auth_hex_decode(KEYHEX, key, sizeof key);
-    TCHECK(kl == 32, "hex_decode 32 Byte");
+    TCHECK(kl == 32, "hex_decode 32 bytes");
 
     cJSON *m = cJSON_CreateObject();
     cJSON_AddNumberToObject(m, "v", 2);
@@ -166,24 +165,24 @@ static void suite_auth(void)
     cJSON_AddStringToObject(m, "target_state", "On");
     char bh[65];
     fp_auth_body_hash_build(m, bh);
-    TCHECK(strcmp(bh, EXP_BH) == 0, "body_hash Goldvektor");
+    TCHECK(strcmp(bh, EXP_BH) == 0, "body_hash golden vector");
     TCHECK(fp_auth_message_sign(m, key, (size_t)kl, "1", 1, "s2c", DID, SNONCE, CNONCE), "sign");
     const cJSON *mac = cJSON_GetObjectItem(cJSON_GetObjectItem(m, "auth"), "mac");
-    TCHECK(mac && cJSON_IsString(mac) && strcmp(mac->valuestring, EXP_MAC) == 0, "mac Goldvektor (mbedTLS HMAC)");
+    TCHECK(mac && cJSON_IsString(mac) && strcmp(mac->valuestring, EXP_MAC) == 0, "mac golden vector (mbedTLS HMAC)");
     const char *reason = "?";
     TCHECK(fp_auth_message_verify(m, key, (size_t)kl, "1", "s2c", DID, SNONCE, CNONCE, &reason) > 0, "verify (%s)", reason);
     TCHECK(fp_auth_message_verify(m, key, (size_t)kl, "1", "s2c", "esp32-000000000000", SNONCE, CNONCE, &reason) <= 0,
-           "verify mit falscher device_id abgelehnt (%s)", reason);
+           "verify with wrong device_id rejected (%s)", reason);
     cJSON_Delete(m);
 
     fp_replay_t r = {0};
-    TCHECK(fp_replay_check(&r, 1) && !fp_replay_check(&r, 1) && fp_replay_check(&r, 2) && !fp_replay_check(&r, 1), "replay-Schutz");
+    TCHECK(fp_replay_check(&r, 1) && !fp_replay_check(&r, 1) && fp_replay_check(&r, 2) && !fp_replay_check(&r, 1), "replay protection");
 }
 
 /* ---- 6. HAL ----------------------------------------------------------- */
 /* suite_hal — relay readable and OFF after init, one pressure measurement.
  *
- * The measurement itself is diagnostic only (a devkit without sensor reads
+ * The measurement itself is diagnostic only (a board without sensor reads
  * ~0 mV); with a live sensor the curve result must be plausible. Runs before
  * the pump task starts, so nothing else uses the ADC meanwhile.
  * Called by: selftest_run
@@ -191,14 +190,14 @@ static void suite_auth(void)
 static void suite_hal(void)
 {
     bool on = true;
-    TCHECK(hal_relay_get(&on) && !on, "Relais lesbar und AUS nach Init");
+    TCHECK(hal_relay_get(&on) && !on, "relay readable and OFF after init");
     uint32_t mv = 0; float bar = -1.0f;
     bool ok = hal_pressure_read(&mv, &bar);
-    /* Ein Devkit ohne Sensor liefert ~0 mV: das ist KEIN Fehler des Tests,
-     * nur Diagnose. Mit Sensor muss die Spannung im Bereich 0.5..4.5 V liegen. */
-    TCHECK(ok || !ok, "Druckmessung: ok=%d mv=%lu bar=%.2f", (int)ok, (unsigned long)mv, (double)bar);
-    if (ok && mv >= 300) TCHECK(mv <= 4600 && bar >= -0.5f && bar <= 40.0f, "Sensorkurve plausibel");
-    TCHECK(hal_pressure_noise_mv_get() < 500, "Rauschen %lu mV < 500", (unsigned long)hal_pressure_noise_mv_get());
+    /* A board without sensor reads ~0 mV: that is NOT a test failure, only
+     * diagnostics. With a sensor the voltage must be within 0.5..4.5 V. */
+    TCHECK(ok || !ok, "pressure measurement: ok=%d mv=%lu bar=%.2f", (int)ok, (unsigned long)mv, (double)bar);
+    if (ok && mv >= 300) TCHECK(mv <= 4600 && bar >= -0.5f && bar <= 40.0f, "sensor curve plausible");
+    TCHECK(hal_pressure_noise_mv_get() < 500, "noise %lu mV < 500", (unsigned long)hal_pressure_noise_mv_get());
 }
 
 /* ---- 7. Heap ---------------------------------------------------------- */
@@ -211,8 +210,8 @@ static void suite_heap(void)
 {
     size_t free8 = heap_caps_get_free_size(MALLOC_CAP_8BIT);
     size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
-    TCHECK(free8 > 100 * 1024, "freier Heap %u kB > 100 kB", (unsigned)(free8 / 1024));
-    TCHECK(largest > 32 * 1024, "groesster Block %u kB > 32 kB (TLS-Handshake)", (unsigned)(largest / 1024));
+    TCHECK(free8 > 100 * 1024, "free heap %u kB > 100 kB", (unsigned)(free8 / 1024));
+    TCHECK(largest > 32 * 1024, "largest block %u kB > 32 kB (TLS handshake)", (unsigned)(largest / 1024));
 }
 
 /* selftest_run — run all suites once and print the greppable verdict.

@@ -27,11 +27,11 @@
  * never from an ISR (esp_random / esp_timer are task-level APIs).
  */
 
-/* Statischer Byte-Ring (logger_datenstruktuer.md): variabel lange Records
- * statt fester 84-B-Slots — im 16-KiB-Budget (vorher 32 KiB) passen
- * damit grob 350–550 Records statt 195. boot_id ist Ring-Metadatum, nicht Teil des
- * Records (Entwurf §27); nach aussen bleibt log_record_t der Copy-out-Typ,
- * damit Flash-Format und Protokoll byteidentisch bleiben. */
+/* Static byte ring (logger_data_structure.md): variable-length records
+ * instead of fixed 84-byte slots - the 16 KiB budget (32 KiB before) now
+ * holds roughly 350-550 records instead of 195. boot_id is ring metadata,
+ * not part of the record (§27 there); log_record_t stays the copy-out type
+ * so that flash format and protocol remain byte-identical. */
 _Static_assert(LOG_RING_BYTES <= 0xFF00, "log ring offsets are u16");
 _Static_assert(LOG_RING_MAX_TEXT + 1 == sizeof(((log_record_t *)0)->strText),
                "ring text must round-trip into log_record_t");
@@ -80,14 +80,13 @@ void logging_init_early(void)
  */
 bool logging_is_enabled_fast(log_level_t eLevel)
 {
-    /* STORE-GATE (reaktiviert 23.08.): Log_Runtime_Level begrenzt wieder,
-     * was in den RAM-Ring gespeichert wird (Default INFO). Hintergrund: die
-     * 16.08.-Vollerfassung (alle Level) erzeugte ~16 Records/s — der Ring
-     * (~800 Records) lief zwischen den 60-s-Server-Polls permanent ueber,
-     * 14-95 %% der Records gingen als Luecken verloren (Log_Dropped in
-     * Millionenhoehe). DEBUG/TRACE bleiben ABRUFBAR: zur Laufzeit
-     * Log_Runtime_Level per dp_write auf 4/5 stellen, dann wird wieder
-     * alles gespeichert. */
+    /* STORE GATE: Log_Runtime_Level limits what is stored in the RAM ring
+     * (default INFO). Background: capturing all levels produced ~16
+     * records/s - the ring (~800 records) overflowed permanently between
+     * the 60 s server polls, 14-95 % of the records were lost as gaps
+     * (Log_Dropped in the millions). DEBUG/TRACE stay AVAILABLE: set
+     * Log_Runtime_Level to 4/5 at runtime via dp_write and everything is
+     * stored again. */
     return s_bEnabled && eLevel != LOG_LEVEL_OFF &&
            (uint8_t)eLevel <= s_ucRuntimeLevel;
 }
@@ -110,8 +109,8 @@ static void emit_record(log_level_t eLevel, uint8_t ucModuleId, uint16_t usEvent
                                    pstrText);
     portEXIT_CRITICAL(&s_xLock);
 
-    /* Flash tier (non-blocking enqueue) — unveraendertes logf_entry_t-Format,
-     * eigener Level-Filter; die Kopie nur bauen, wenn sie gebraucht wird. */
+    /* Flash tier (non-blocking enqueue) - unchanged logf_entry_t format,
+     * its own level filter; build the copy only when it is needed. */
     if (!logging_flash_wants((uint8_t)eLevel, usEventId)) return;
     log_record_t stRec;
     memset(&stRec, 0, sizeof(stRec));
@@ -326,8 +325,8 @@ void logging_set_enabled(bool bEnabled)          { s_bEnabled = bEnabled; }
  */
 void logging_set_runtime_level(log_level_t eLevel)
 {
-    /* Steuert wieder das STORE-GATE des RAM-Rings (Records mit Level oberhalb
-     * werden nicht gespeichert) — s. logging_is_enabled_fast. */
+    /* Controls the STORE GATE of the RAM ring (records with a level above it
+     * are not stored) - see logging_is_enabled_fast. */
     if (eLevel > LOG_LEVEL_TRACE) eLevel = LOG_LEVEL_TRACE;
     s_ucRuntimeLevel = (uint8_t)eLevel;
 }

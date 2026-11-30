@@ -16,33 +16,27 @@
  * ============================================================= */
 
 /* --- Pin/bus assignment of the connected devices ----------------------------
- * Resolved at RUNTIME from the factory hw_revision (factory_config), so the
- * one release image runs on every hardware (serienfertigung.md §2):
- *   HW1.x  ESP32-S3-DevKitC testbed (verified predecessor wiring)
- *   HW2.x  fountainer_hw_24v PCB Rev. 1 (status LEDs, CAN, CP2102N on UART0)
- * Devices without factory partition resolve to HW1.0 (legacy identity). */
+ * One fixed map: the fountainer_hw_24v PCB (HW2.x: status LEDs, CAN, CP2102N
+ * on UART0) is the only supported hardware. The factory hw_revision
+ * (factory_config) is reported identity only and does not select pins. */
 typedef struct {
     gpio_num_t eI2cSda;     /* I2C -> ADS1115                                */
     gpio_num_t eI2cScl;
     gpio_num_t eSsr;        /* Solid-State-Relay (pump), LEDC-PWM            */
     gpio_num_t eLedRed;     /* status LEDs, ACTIVE LOW (anode via R at 3V3); */
-    gpio_num_t eLedGreen;   /* GPIO_NUM_NC on boards without them            */
-    float      flSensorVdiv;/* V_adc / V_sensor am Druckeingang: 1.0 auf dem
-                             * Devkit (direkt); 0.6 auf der 24V-Platine
-                             * (R17/R20 = 10k/15k vor dem ADS1115 an 3V3)   */
-    gpio_num_t eCanTx;      /* TWAI TX -> TJA1051T/3 TXD; GPIO_NUM_NC on   */
-    gpio_num_t eCanRx;      /* boards without transceiver (devkit)         */
+    gpio_num_t eLedGreen;   /* GPIO_NUM_NC = not fitted                      */
+    float      flSensorVdiv;/* V_adc / V_sensor at the pressure input: 0.6
+                             * (R17/R20 = 10k/15k before the ADS1115 at 3V3) */
+    gpio_num_t eCanTx;      /* TWAI TX -> TJA1051T/3 TXD; GPIO_NUM_NC =    */
+    gpio_num_t eCanRx;      /* no transceiver                              */
     gpio_num_t eCanStby;    /* TJA1051T/3 S pin (net CAN_PWDN): HIGH =
                              * silent/standby (boot default), LOW = normal  */
 } hal_pins_t;
 
-/* Lazily resolved on first use; factory_config_init() has run by then in the
- * main_init order. Before factory init it would resolve to HW1.0 — exactly
- * the legacy behaviour, so no init-order hazard. */
+/* The board's pin map; constant, callable at any time (no init order). */
 const hal_pins_t *hal_pins(void);
 
-/* Call-site compatibility: the historical single-pin macros now read the
- * runtime map. */
+/* Single-pin shorthands for the map. */
 #define HAL_I2C_SDA_GPIO        (hal_pins()->eI2cSda)
 #define HAL_I2C_SCL_GPIO        (hal_pins()->eI2cScl)
 #define HAL_SSR_GPIO            (hal_pins()->eSsr)

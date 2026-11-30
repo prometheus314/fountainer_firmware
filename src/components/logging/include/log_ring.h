@@ -12,31 +12,31 @@ extern "C" {
 #endif
 
 /* =============================================================
- * log_ring — statischer Byte-Ring mit variabel langen Records
- * (Entwurf/logger_datenstruktuer.md). Vollstaendig generisch:
- * kein ESP-IDF, kein FreeRTOS, kein Heap — Synchronisation ist
- * Sache des Aufrufers (kurze Critical Section um push/read).
+ * log_ring - static byte ring with variable-length records
+ * (docs/design/logger_data_structure.md). Fully generic:
+ * no ESP-IDF, no FreeRTOS, no heap - synchronisation is up to
+ * the caller (short critical section around push/read).
  *
- * Record-Layout (explizit byteweise serialisiert, LE):
- *   off len Feld
- *   0   1   record_size  Gesamtgroesse; 0 = Wrap-Marker
+ * Record layout (serialised explicitly byte by byte, LE):
+ *   off len field
+ *   0   1   record_size  total size; 0 = wrap marker
  *   1   1   level
  *   2   1   module
- *   3   1   flags        Bits0-2 argc, Bit3 TRUNCATED
+ *   3   1   flags        bits 0-2 argc, bit 3 TRUNCATED
  *   4   2   event_id
- *   6   4   seq          (u32 — Wire-Format braucht u32, nicht u16)
+ *   6   4   seq          (u32 - the wire format needs u32, not u16)
  *   10  4   uptime_ms
  *   14  4*argc args      (i32, unaligned -> memcpy)
- *   ..  N+1  text        '\0'-terminiert, N <= LOG_RING_MAX_TEXT
+ *   ..  N+1  text        '\0'-terminated, N <= LOG_RING_MAX_TEXT
  *
- * FIFO mit DROP_OLDEST: passt ein neuer Record nicht, weichen die
- * aeltesten (overwritten zaehlt sie, first_seq rueckt nach — der
- * Verlust ist damit nie still). Records werden nie ueber das
- * Pufferende gesplittet (Wrap-Marker record_size == 0).
+ * FIFO with DROP_OLDEST: if a new record does not fit, the oldest
+ * ones give way (overwritten counts them, first_seq follows - so
+ * the loss is never silent). Records are never split across the
+ * buffer end (wrap marker record_size == 0).
  * ============================================================= */
 
 #define LOG_RING_HDR_SIZE       14u
-#define LOG_RING_MAX_TEXT       47u   /* + '\0'; passt in log_record_t.strText[48] */
+#define LOG_RING_MAX_TEXT       47u   /* + '\0'; fits log_record_t.strText[48] */
 #define LOG_RING_MAX_ARGS       4u
 #define LOG_RING_RECORD_MIN     (LOG_RING_HDR_SIZE + 1u)
 #define LOG_RING_RECORD_MAX     (LOG_RING_HDR_SIZE + 4u * LOG_RING_MAX_ARGS + \
@@ -47,18 +47,18 @@ extern "C" {
 
 typedef struct {
     uint8_t  *buf;
-    uint16_t  capacity;      /* Bytes; Offsets sind u16 -> max 65535       */
-    uint16_t  head;          /* Schreibposition (naechster Record)         */
-    uint16_t  tail;          /* Offset des aeltesten Records               */
-    uint16_t  used;          /* belegte Bytes inkl. Wrap-Luecke            */
-    uint16_t  count;         /* gueltige Records                           */
-    uint32_t  next_seq;      /* Seq des NAECHSTEN Records (Start 1)        */
-    uint32_t  first_seq;     /* Seq des aeltesten Records; == next_seq bei leer */
-    uint32_t  overwritten;   /* verdraengte Records seit Init              */
+    uint16_t  capacity;      /* bytes; offsets are u16 -> max 65535        */
+    uint16_t  head;          /* write position (next record)               */
+    uint16_t  tail;          /* offset of the oldest record                */
+    uint16_t  used;          /* bytes in use incl. wrap gap                */
+    uint16_t  count;         /* valid records                              */
+    uint32_t  next_seq;      /* seq of the NEXT record (starts at 1)       */
+    uint32_t  first_seq;     /* seq of the oldest record; == next_seq when empty */
+    uint32_t  overwritten;   /* records evicted since init                 */
 } log_ring_t;
 
-/* Dekodierte Sicht auf einen Record; text zeigt in den Ringpuffer und ist
- * nur gueltig, solange der Aufrufer den Ring gegen Schreiber sperrt. */
+/* Decoded view of a record; text points into the ring buffer and is only
+ * valid while the caller locks the ring against writers. */
 typedef struct {
     uint8_t     level;
     uint8_t     module;
@@ -79,11 +79,11 @@ typedef struct {
 
 void     log_ring_init(log_ring_t *ring, uint8_t *buf, uint16_t capacity_bytes);
 
-/* Verwirft den Inhalt, behaelt aber next_seq (Konsument sieht die Luecke). */
+/* Discards the content but keeps next_seq (the consumer sees the gap). */
 void     log_ring_clear(log_ring_t *ring);
 
-/* Schreibt einen Record (Text > LOG_RING_MAX_TEXT wird gekuerzt und mit
- * TRUNCATED markiert; argc wird geklemmt). Liefert die vergebene Seq. */
+/* Writes one record (text > LOG_RING_MAX_TEXT is cut and flagged
+ * TRUNCATED; argc is clamped). Returns the assigned seq. */
 uint32_t log_ring_push(log_ring_t *ring, uint8_t level, uint8_t module,
                        uint16_t event_id, uint32_t uptime_ms,
                        const int32_t *args, uint8_t argc, const char *text);
@@ -103,8 +103,8 @@ uint32_t log_ring_overwritten(const log_ring_t *ring);
 void     log_ring_iter_begin(const log_ring_t *ring, log_ring_iter_t *it);
 bool     log_ring_iter_next(log_ring_iter_t *it, log_ring_view_t *out);
 
-/* Spult vor bis zum ersten Record mit seq > since_seq — reine Header-Spruenge
- * (record_size/seq), ohne die uebersprungenen Records zu dekodieren. */
+/* Fast-forwards to the first record with seq > since_seq - header hops only
+ * (record_size/seq), without decoding the skipped records. */
 void     log_ring_iter_seek(log_ring_iter_t *it, uint32_t since_seq);
 
 #ifdef __cplusplus

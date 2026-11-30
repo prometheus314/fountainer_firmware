@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
-"""gen_factory_nvs.py — erzeugt die Factory-NVS-Partition (factory.bin) fuer
-ein Geraet aus production/devices.json (serienfertigung.md §18).
+"""gen_factory_nvs.py — generates the factory NVS partition (factory.bin) for
+one device from production/devices.json (series_production.md §18).
 
     python3 tools/gen_factory_nvs.py --serial FNT-000001 --out <dir>/factory.bin
 
-Die Key-Namen/-Typen entsprechen exakt den Reads in
-src/components/factory_config/factory_config.c (Namespace "device").
-Das temporaere CSV enthaelt den privaten Schluessel — es entsteht in einem
-0700-Tempverzeichnis und wird in `finally:` geloescht (§27.9).
+The key names/types match exactly the reads in
+src/components/factory_config/factory_config.c (namespace "device").
+The temporary CSV contains the private key — it is created in a 0700 temp
+directory and deleted in `finally:` (§27.9).
 """
 import argparse
 import json
@@ -25,19 +25,19 @@ PENV_PY = Path.home() / ".platformio" / "penv" / "bin" / "python"
 
 
 def load_record(serial: str):
-    """(Datenbank, Datensatz) fuer das FNT-Label; unbekanntes Label bricht ab."""
+    """(database, record) for the FNT label; an unknown label aborts."""
     with open(DEVICES_JSON) as f:
         db = json.load(f)
     rec = next((d for d in db["devices"] if d["serial"] == serial), None)
     if rec is None:
-        sys.exit(f"FEHLER: {serial} nicht in {DEVICES_JSON}")
+        sys.exit(f"ERROR: {serial} not in {DEVICES_JSON}")
     return db, rec
 
 
 def generate(serial: str, out: Path, size: int = 0x10000) -> Path:
-    """factory.bin fuer das Geraet nach `out` schreiben: Secrets pruefen, CSV
-    fuer den NVS-Partitionsgenerator bauen, Generator laufen lassen, Groesse
-    pruefen. Liefert `out`."""
+    """Write factory.bin for the device to `out`: check the secrets, build the
+    CSV for the NVS partition generator, run the generator, check the size.
+    Returns `out`."""
     db, rec = load_record(serial)
     sroot = FW_ROOT / db["defaults"]["secrets_root"]
     cert = sroot / rec["security"]["client_cert"]
@@ -45,12 +45,12 @@ def generate(serial: str, out: Path, size: int = 0x10000) -> Path:
     hmac_hex = (sroot / rec["security"]["hmac_key"]).read_text().strip()
     for p in (cert, key):
         if not p.is_file() or p.stat().st_size == 0:
-            sys.exit(f"FEHLER: Secret fehlt/leer: {p}")
+            sys.exit(f"ERROR: secret missing/empty: {p}")
     if len(bytes.fromhex(hmac_hex)) != 32:
-        sys.exit("FEHLER: hmac.key ist kein 32-Byte-Hex-Key")
+        sys.exit("ERROR: hmac.key is not a 32-byte hex key")
     for p, cap in ((cert, 3072), (key, 3072)):
         if p.stat().st_size >= cap:
-            sys.exit(f"FEHLER: {p} >= {cap} B (FACTORY_PEM_MAX in factory_config.h)")
+            sys.exit(f"ERROR: {p} >= {cap} B (FACTORY_PEM_MAX in factory_config.h)")
 
     rows = [
         "key,type,encoding,value",
@@ -79,24 +79,24 @@ def generate(serial: str, out: Path, size: int = 0x10000) -> Path:
              str(csv), str(out), f"0x{size:X}"],
             check=True, capture_output=True, text=True)
     except subprocess.CalledProcessError as e:
-        sys.exit(f"FEHLER: nvs_partition_gen: {e.stderr}")
+        sys.exit(f"ERROR: nvs_partition_gen: {e.stderr}")
     finally:
-        shutil.rmtree(tmpdir)  # CSV enthaelt den privaten Schluessel (§27.9)
+        shutil.rmtree(tmpdir)  # the CSV contains the private key (§27.9)
 
     if out.stat().st_size != size:
-        sys.exit(f"FEHLER: {out} hat {out.stat().st_size} B statt {size}")
+        sys.exit(f"ERROR: {out} has {out.stat().st_size} B instead of {size}")
     return out
 
 
 def main():
-    """Kommandozeile: --serial, --out, optional --size."""
+    """Command line: --serial, --out, optionally --size."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--serial", required=True)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--size", type=lambda s: int(s, 0), default=0x10000)
     args = ap.parse_args()
     out = generate(args.serial, args.out, args.size)
-    print(f"factory.bin erzeugt: {out} ({args.size} B)")
+    print(f"factory.bin created: {out} ({args.size} B)")
 
 
 if __name__ == "__main__":

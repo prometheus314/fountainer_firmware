@@ -10,19 +10,19 @@ extern "C" {
 #endif
 
 /* =============================================================
- * pressure_history — Firmware-Anbindung des 1-Hz-Druck-Rings
- * (Entwurf/drucksensor_datenstruktur.md §21: Historie strikt
- * getrennt vom Live-Datenpunkt Fon_Current_Pressure).
+ * pressure_history — firmware binding of the 1 Hz pressure ring
+ * (docs/design/pressure_sensor_data_structure.md §21: history strictly
+ * separate from the live datapoint Fon_Current_Pressure).
  *
- * Producer: pump_task (1-Hz-Divider im 200-ms-Zyklus). Consumer:
- * task_com_fill_history_batch (Cloud + lokaler Wartungszugang,
- * nicht-destruktiver since_seq-Cursor). Locking hier via portMUX
- * (Producer Core 1 / Consumer beliebig).
+ * Producer: pump_task (1 Hz divider in the 200 ms cycle). Consumer:
+ * task_com_fill_history_batch (cloud + local maintenance access,
+ * non-destructive since_seq cursor). Locking here via portMUX
+ * (producer core 1 / consumer any).
  * ============================================================= */
 
-/* 1 Hz -> 100 s Nachtrag-Horizont (beauftragt). Bei Bedarf auf 600
- * erhoehen (= 10 min, 7,2 KB statisch) — Server-Poll muss deutlich
- * unter capacity/1 Hz Sekunden bleiben (aktuell 30 s). */
+/* 1 Hz -> 100 s catch-up horizon. Raise to 600 if needed
+ * (= 10 min, 7.2 KB static) — the server poll must stay well
+ * below capacity/1 Hz seconds (currently 30 s). */
 #define PRESSURE_HISTORY_CAPACITY  100u
 #define PRESSURE_HISTORY_INTERVAL_MS 1000u
 
@@ -41,10 +41,10 @@ typedef struct {
 
 void   pressure_history_init(void);
 
-/* Ein Messzyklus-Sample (Uptime-Timestamp wird intern gestempelt). */
+/* One measurement-cycle sample (uptime timestamp is stamped internally). */
 void   pressure_history_add(uint16_t pressure_mbar, uint16_t status);
 
-/* Samples mit seq > since_seq kopieren (aeltestes zuerst); Stats optional. */
+/* Copy samples with seq > since_seq (oldest first); stats optional. */
 size_t pressure_history_read_since(uint32_t since_seq, pressure_sample_t *out,
                                    size_t max, pressure_history_stats_t *stats);
 

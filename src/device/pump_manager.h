@@ -12,7 +12,7 @@ extern "C" {
 
 /* =============================================================
  * pump_manager — PURE pressure-based pump state machine
- * (PumpManager_v1.md, work package 5; replaces the former
+ * (PumpManager_v1.md; replaces the former
  * fountain_controlling module).
  *
  * PURE: no I/O, no FreeRTOS, no datapoints — inputs (pressure,
@@ -25,7 +25,7 @@ extern "C" {
  * AUTO/MANUAL remote modes (set_state On/Off/Auto/Manual,
  * turn_on_duration), minimum on/off times, no start above the
  * off threshold, DRY-RUN protection, faults latch until an
- * explicit acknowledge. New per the work package: confirmed
+ * explicit acknowledge. New in this module: confirmed
  * pressure-drop entry, RECOVERING/LOCKOUT cycle, demand
  * classification (hand valve / tank / leak suspect / pipe
  * break), starts-per-hour guard, EMA + slope + plateau, event
@@ -97,11 +97,11 @@ typedef struct {
 
 #define PM_START_HISTORY 16       /* start timestamps for the hourly guard */
 
-/* Obergrenze fuer ZEITBEGRENZTES manuelles Einschalten (turn_on_duration).
- * Ein aktives Timed-On ist von der Fon_Max_On_Time-Fault-Grenze entkoppelt:
- * es schaltet an seiner Deadline sauber ab (kein MAX_RUNTIME-Fault), wird
- * aber hart auf dieses Ceiling geclampt. Fon_Max_On_Time bleibt die
- * Sicherheitsgrenze fuer AUTO und unbegrenztes manuelles On. */
+/* Upper limit for TIME-LIMITED manual switch-on (turn_on_duration).
+ * An active timed on is decoupled from the Fon_Max_On_Time fault limit:
+ * it switches off cleanly at its deadline (no MAX_RUNTIME fault) but is
+ * hard-clamped to this ceiling. Fon_Max_On_Time remains the safety
+ * limit for AUTO and unlimited manual on. */
 #define PM_MANUAL_MAX_ON_S 900u   /* 15 min */
 
 /* Observable metrics, refreshed by every pm_update(); pump_task mirrors

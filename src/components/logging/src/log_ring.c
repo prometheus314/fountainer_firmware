@@ -20,7 +20,7 @@
  * Upstream: logging_core.c (push/iterate under lock). Downstream: none.
  */
 
-/* ----- LE-Serialisierung (unaligned-sicher, toolchain-neutral) ---------- */
+/* ----- LE serialisation (unaligned-safe, toolchain-neutral) ------------- */
 
 /* wr_u16 — store a 16-bit value little-endian at an arbitrary (unaligned) address.
  *
@@ -67,13 +67,13 @@ static uint32_t rd_u32(const uint8_t *p)
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-/* ----- interne Helfer --------------------------------------------------- */
+/* ----- internal helpers ------------------------------------------------- */
 
 /* at_wrap_gap — true when `pos` holds the wrap marker (size byte 0) instead of a record.
  *
- * Ein Record-Offset ist genau dann eine Wrap-Luecke, wenn dort der Marker 0
- * steht (eine Luecke traegt immer den Marker; der Exact-Fit-Fall erzeugt
- * keine Luecke, weil head dann natuerlich auf 0 wrappt).
+ * A record offset is a wrap gap exactly when the marker 0 sits there (a gap
+ * always carries the marker; the exact-fit case creates no gap because head
+ * then wraps to 0 naturally).
  * A real record always starts with size >= LOG_RING_RECORD_MIN, so 0 is unambiguous.
  * Called by: discard_oldest
  * Related: log_ring_push (writes the marker), record_at (skips it when reading)
@@ -85,7 +85,6 @@ static bool at_wrap_gap(const log_ring_t *r, uint16_t pos)
 
 /* discard_oldest — evict the oldest record (DROP_OLDEST step) and account the loss.
  *
- * Verwirft den aeltesten Record (Wrap-Luecke davor wird mit freigegeben).
  * Advances tail past the record (and past a wrap gap sitting at tail first),
  * shrinks `used`, decrements count, bumps first_seq and `overwritten`. When
  * the ring becomes empty head/tail/used are normalised to 0 so the next push
@@ -109,7 +108,7 @@ static void discard_oldest(log_ring_t *r)
     r->first_seq++;
     r->overwritten++;
 
-    if (r->count == 0) {           /* leer: Positionen normalisieren */
+    if (r->count == 0) {           /* empty: normalise positions     */
         r->head = 0;
         r->tail = 0;
         r->used = 0;
@@ -149,7 +148,7 @@ void log_ring_clear(log_ring_t *r)
     r->tail = 0;
     r->used = 0;
     r->count = 0;
-    r->first_seq = r->next_seq;    /* Seq zaehlt weiter -> Luecke sichtbar */
+    r->first_seq = r->next_seq;    /* seq keeps counting -> gap visible */
 }
 
 /* log_ring_push — serialise one record into the ring, evicting the oldest as needed.
@@ -180,9 +179,9 @@ uint32_t log_ring_push(log_ring_t *r, uint8_t level, uint8_t module,
     }
     uint16_t needed = (uint16_t)(LOG_RING_HDR_SIZE + 4u * argc + text_len + 1u);
 
-    /* Platz schaffen: erst global genug frei, dann zusammenhaengend am head.
-     * Jede Iteration verwirft mindestens einen Record -> hart begrenzt
-     * (needed <= 78, Min-Record 15: wenige Runden, Critical-Section-tauglich). */
+    /* Make room: first enough free bytes overall, then contiguous at head.
+     * Every iteration evicts at least one record -> hard bound
+     * (needed <= 78, min record 15: few rounds, fit for a critical section). */
     for (;;) {
         uint16_t free_bytes = (uint16_t)(r->capacity - r->used);
         if (free_bytes < needed) { discard_oldest(r); continue; }
@@ -191,18 +190,18 @@ uint32_t log_ring_push(log_ring_t *r, uint8_t level, uint8_t module,
 
         if (r->count == 0 || r->head >= r->tail) {
             uint16_t end_space = (uint16_t)(r->capacity - r->head);
-            if (end_space >= needed) break;                  /* passt am Ende */
+            if (end_space >= needed) break;                  /* fits at end   */
             if ((uint16_t)(free_bytes - end_space) < needed) {
-                discard_oldest(r);                            /* Anfang raeumen */
+                discard_oldest(r);                            /* clear start    */
                 continue;
             }
-            r->buf[r->head] = 0;                              /* Wrap-Marker  */
+            r->buf[r->head] = 0;                              /* wrap marker  */
             r->used = (uint16_t)(r->used + end_space);
             r->head = 0;
             break;
         }
-        /* head < tail: freie Region [head, tail) ist zusammenhaengend und
-         * free_bytes >= needed wurde oben geprueft. */
+        /* head < tail: the free region [head, tail) is contiguous and
+         * free_bytes >= needed was checked above. */
         break;
     }
 
@@ -257,8 +256,8 @@ void log_ring_iter_begin(const log_ring_t *r, log_ring_iter_t *it)
 
 /* record_at — resolve the record start at *pos (skipping a wrap marker) and validate it.
  *
- * Validierung (Entwurf §33): kaputte Groessenfelder brechen die Iteration ab
- * statt mit wilden Offsets weiterzulaufen.
+ * Validation (logger_data_structure.md §33): broken size fields end the
+ * iteration instead of running on with wild offsets.
  * On success *pos is the (possibly wrapped) record offset and *size_out its
  * total size; returns false if the size byte is outside
  * [LOG_RING_RECORD_MIN, LOG_RING_RECORD_MAX] or the record would overrun the
@@ -270,7 +269,7 @@ static bool record_at(const log_ring_t *r, uint16_t *pos, uint8_t *size_out)
 {
     uint16_t pos_local = *pos;
     if (pos_local >= r->capacity) return false;
-    if (r->buf[pos_local] == 0u) pos_local = 0;              /* Wrap-Luecke */
+    if (r->buf[pos_local] == 0u) pos_local = 0;              /* wrap gap    */
     uint8_t size = r->buf[pos_local];
     if (size < LOG_RING_RECORD_MIN || size > LOG_RING_RECORD_MAX) return false;
     if ((uint32_t)pos_local + size > r->capacity) return false;

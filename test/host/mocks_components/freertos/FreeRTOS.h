@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host mock: FreeRTOS kernel for the component tests — single-threaded and
+ * Host mock: FreeRTOS kernel for the component tests - single-threaded and
  * deterministic. Nothing ever blocks: a call that would block on the target
  * either fails (queue full, semaphore not available) or, inside a task body
  * started with mock_task_run(), returns control to the test.

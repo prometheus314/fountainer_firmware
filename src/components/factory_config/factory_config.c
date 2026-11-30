@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * factory_config — liest die Produktions-NVS-Partition, siehe Header.
+ * factory_config — reads the production NVS partition, see the header.
  */
 #include "factory_config.h"
 
@@ -30,9 +30,9 @@ static factory_config_t s_stFactory;
 
 /* defaults_set — load the compiled-in fallback identity (legacy testbed device) into s_stFactory.
  *
- * Bitgenau die bisherige Testbed-Identitaet (vorher hartkodiert in
- * task_com.c:388ff und main.c:363) — Verhalten ohne Factory-Partition
- * bleibt identisch zum Bestand.
+ * Bit-exact the former testbed identity (previously hard-coded in
+ * task_com.c and main.c) — behaviour without a factory partition
+ * stays identical to existing devices.
  * Leaves client_cert/client_key NULL so the PEMs embedded by
  * tools/ensure_network_json.py (certs_gen.c) apply; from_factory stays false.
  * Called by: factory_config_init (always, before the partition is consulted)
@@ -47,12 +47,12 @@ static void defaults_set(void)
     strlcpy(s_stFactory.server_host, "192.168.1.12", sizeof s_stFactory.server_host);
     s_stFactory.server_port = 8443;
     strlcpy(s_stFactory.bearer, "testbed-bearer-token-rotate-me", sizeof s_stFactory.bearer);
-    /* Testbed-HMAC-Key (Golden-Vektor); Produktion: pro Geraet aus der
-     * Factory-Partition. TODO Produktions-Haertung: flash-verschluesseltes
-     * NVS oder HMAC-eFuse-Block. */
+    /* Testbed HMAC key (golden vector); production: per device from the
+     * factory partition. TODO production hardening: flash-encrypted
+     * NVS or HMAC eFuse block. */
     for (int i = 0; i < 32; i++) s_stFactory.hmac_key[i] = (uint8_t)i;
     strlcpy(s_stFactory.hmac_kid, "1", sizeof s_stFactory.hmac_kid);
-    /* client_cert/client_key leer -> eingebettete certs_gen.c-Symbole gelten */
+    /* client_cert/client_key empty -> the embedded certs_gen.c symbols apply */
 }
 
 /* get_str — read an NVS string key into dst (cap bytes); false if missing/too long/error.
@@ -88,8 +88,8 @@ esp_err_t factory_config_init(void)
 
     esp_err_t e = nvs_flash_init_partition(FACTORY_PART_LABEL);
     if (e != ESP_OK) {
-        /* Partition fehlt (alte Tabelle) oder ist defekt: NIEMALS loeschen —
-         * die Produktionsdaten sind nicht reproduzierbar. Fallback gilt. */
+        /* Partition missing (old table) or corrupt: NEVER erase it — the
+         * production data cannot be reproduced. The fallback applies. */
         ESP_LOGW(TAG, "factory partition unavailable (%s) -> builtin identity",
                  esp_err_to_name(e));
         return ESP_OK;
@@ -102,8 +102,8 @@ esp_err_t factory_config_init(void)
         return ESP_OK;
     }
 
-    /* Identitaets-/Security-Block all-or-nothing: eine halbe Identitaet ist
-     * schlimmer als keine (Geraet wuerde sich mit gemischten Daten melden). */
+    /* Identity/security block all-or-nothing: half an identity is worse
+     * than none (the device would report with mixed data). */
     uint64_t ullSerial;
     char acId[FACTORY_STR_MAX], acKid[FACTORY_KID_MAX], acBearer[FACTORY_BEARER_MAX];
     uint8_t aucKey[32];
@@ -125,7 +125,7 @@ esp_err_t factory_config_init(void)
     strlcpy(s_stFactory.bearer, acBearer, sizeof s_stFactory.bearer);
     memcpy(s_stFactory.hmac_key, aucKey, 32);
 
-    /* Optionale Einzelwerte — fehlend behaelt den jeweiligen Default. */
+    /* Optional single values — a missing one keeps its default. */
     get_str(h, "hw_rev", s_stFactory.hw_rev, sizeof s_stFactory.hw_rev);
     get_str(h, "server", s_stFactory.server_host, sizeof s_stFactory.server_host);
     uint16_t usPort;
@@ -134,11 +134,11 @@ esp_err_t factory_config_init(void)
     get_str(h, "batch", s_stFactory.batch, sizeof s_stFactory.batch);
     get_str(h, "prod_date", s_stFactory.prod_date, sizeof s_stFactory.prod_date);
 
-    /* Zertifikat + Key nur PAARWEISE — einzeln bleibt beides NULL und die
-     * eingebetteten Fallbacks gelten (sonst mTLS mit halbem Material).
-     * Heap-Kopien statt 2 x 3 kB in der statischen Instanz — auf
-     * Geraeten ohne Factory-Zertifikat (Devkit) kostet das Paar nichts; die
-     * Zeiger leben prozesslang (fp_config/WS-Client referenzieren sie). */
+    /* Certificate + key only as a PAIR — with just one, both stay NULL and
+     * the embedded fallbacks apply (else mTLS with half the material).
+     * Heap copies instead of 2 x 3 kB in the static instance — on devices
+     * without a factory certificate the pair costs nothing; the
+     * pointers live for the process (fp_config/WS client reference them). */
     char *cert = malloc(FACTORY_PEM_MAX), *key = malloc(FACTORY_PEM_MAX);
     if (cert && key && get_str(h, "client_cert", cert, FACTORY_PEM_MAX) &&
         get_str(h, "client_key", key, FACTORY_PEM_MAX) && cert[0] && key[0]) {

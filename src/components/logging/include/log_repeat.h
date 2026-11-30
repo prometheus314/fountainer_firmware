@@ -9,7 +9,7 @@
  * key changes, the window expires or the slot is evicted, ONE summary record
  * ("repeated N x") is emitted for the suppressed run. A small table of
  * LOG_REPEAT_SLOTS keys handles alternating floods (A,B,C,A,B,C,...), which is
- * what the devkit without sensors produces at 15 lines/s.
+ * what a device without sensors produces at 15 lines/s.
  *
  * Time-series events (PM_SAMPLE, NET_SAMPLE, PM_EVENT) are exempt: identical
  * consecutive samples are legitimate data for the server-side graphs.

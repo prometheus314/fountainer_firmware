@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 
-/* Host tests of the PURE pump_manager state machine (work package 5) —
+/* Host tests of the PURE pump_manager state machine —
  * no mocks needed: pressure/sensor/time go in, relay/state/metrics come
  * out. Covers the legacy guarantees (min on/off, dry run, no start above
  * OFF, AUTO hysteresis, restart/max runtime, mode mapping) plus the new
@@ -271,22 +271,22 @@ static void test_duration_and_starts_guard(void)
     CHECK(slAccepted == 3, "hourly starts guard refuses the 4th start");
 }
 
-/* Timed-On ist von der Fon_Max_On_Time-Fault-Grenze ENTKOPPELT
- * (PM_MANUAL_MAX_ON_S): eine Dauer > max_on_ms endet in sauberem Timed-Off
- * an der Deadline, NICHT im MAX_RUNTIME-Fault; die Restzeit zaehlt bis zur
- * gewuenschten Dauer. Unbegrenztes manuelles On behaelt max_on_ms. */
+/* Timed-on is DECOUPLED from the Fon_Max_On_Time fault limit
+ * (PM_MANUAL_MAX_ON_S): a duration > max_on_ms ends in a clean timed-off
+ * at the deadline, NOT in a MAX_RUNTIME fault; the remaining time counts
+ * toward the requested duration. Unlimited manual on keeps max_on_ms. */
 static void test_timed_on_decoupled_from_max_runtime(void)
 {
     pm_config_t c = cfg_default();
-    c.dry_detect_ms = 600000;            /* Dry-Guard aus dem Weg (10 min)  */
+    c.dry_detect_ms = 600000;            /* dry guard out of the way (10 min) */
     c.min_on_ms = 1000; c.min_off_ms = 400;
-    c.max_on_ms = 60000;                 /* 60 s — bewusst KLEINER als Dauer */
+    c.max_on_ms = 60000;                 /* 60 s — deliberately LESS than the duration */
     pm_t pm; uint64_t now = 1000;
     pm_init(&pm, &c);
     run(&pm, &now, 1.0f, 2, 200);
 
-    /* (a)+(b) 90-s-Timed-On ueberlebt die 60-s-max_on-Grenze und zaehlt
-     * bis zur GEWUENSCHTEN Dauer herunter. */
+    /* (a)+(b) A 90 s timed-on survives the 60 s max_on limit and counts
+     * down to the REQUESTED duration. */
     CHECK(pm_request_on(&pm, 90, now), "on for 90 s accepted");
     run(&pm, &now, 1.0f, 5, 200);
     CHECK(pm.m.remaining_s > 60 && pm.m.remaining_s <= 90,
@@ -294,47 +294,47 @@ static void test_timed_on_decoupled_from_max_runtime(void)
     run(&pm, &now, 1.0f, 330, 200);      /* -> t ~ 67 s: > max_on_ms        */
     CHECK(pm_relay_get(&pm) && pm.state != PM_STATE_FAULT,
           "still running past max_on_ms without MAX_RUNTIME fault");
-    run(&pm, &now, 1.0f, 130, 200);      /* -> t ~ 93 s: Deadline erreicht  */
+    run(&pm, &now, 1.0f, 130, 200);      /* -> t ~ 93 s: deadline reached   */
     CHECK(!pm_relay_get(&pm) && pm.state != PM_STATE_FAULT,
           "clean timed-off at deadline, no fault latched");
 
-    /* (c) Clamp: Wunsch ueber dem Manual-Ceiling wird gedeckelt. */
-    run(&pm, &now, 1.0f, 60, 200);       /* recovery + min_off Pause        */
+    /* (c) Clamp: a request above the manual ceiling is capped. */
+    run(&pm, &now, 1.0f, 60, 200);       /* recovery + min_off pause        */
     CHECK(pm_request_on(&pm, PM_MANUAL_MAX_ON_S + 100, now),
           "over-ceiling request accepted");
     run(&pm, &now, 1.0f, 2, 200);
     CHECK(pm.m.remaining_s <= PM_MANUAL_MAX_ON_S,
           "duration clamped to PM_MANUAL_MAX_ON_S");
     CHECK(pm_request_off(&pm, now), "off request accepted");
-    run(&pm, &now, 1.0f, 40, 200);       /* min_on abwarten -> aus          */
+    run(&pm, &now, 1.0f, 40, 200);       /* wait out min_on -> off          */
 
-    /* (d) Unbegrenztes manuelles On (Dauer 0) latcht WEITERHIN bei
-     * max_on_ms — die Sicherheitsgrenze ist nicht aufgeweicht. */
-    run(&pm, &now, 1.0f, 30, 200);       /* Pause fuer min_off              */
+    /* (d) Unlimited manual on (duration 0) STILL latches at
+     * max_on_ms — the safety limit is not weakened. */
+    run(&pm, &now, 1.0f, 30, 200);       /* pause for min_off               */
     CHECK(pm_request_on(&pm, 0, now), "unlimited manual on accepted");
-    run(&pm, &now, 1.0f, 320, 200);      /* > 60 s Laufzeit                 */
+    run(&pm, &now, 1.0f, 320, 200);      /* > 60 s run time                 */
     CHECK(pm.state == PM_STATE_FAULT && pm.fault == PM_FAULT_MAX_RUNTIME,
           "unlimited on still latches MAX_RUNTIME at max_on_ms");
 }
 
 
-/* Regression (Stresstest 2026-09-23): ein Remote-Request stempelt
- * pump_start_ms mit einem JUENGEREN Zeitstempel als das ullNow des
- * laufenden Zyklus (Zeit wird am Zyklusanfang gezogen, Lock erst spaeter).
- * Frueher: vorzeichenloser Unterlauf der Laufzeit -> MAX_RUNTIME sofort. */
+/* Regression (found by a stress test): a remote request stamps
+ * pump_start_ms with a NEWER timestamp than the ullNow of the running
+ * cycle (time is taken at the start of the cycle, the lock only later).
+ * Before: unsigned underflow of the run time -> MAX_RUNTIME at once. */
 static void test_request_newer_than_cycle_time(void)
 {
     pm_t pm; pm_config_t c = cfg_default(); pm_init(&pm, &c);
     uint64_t now = 0;
     run(&pm, &now, 1.0f, 3, 100);                       /* INIT -> IDLE     */
-    uint64_t cycle_now = now;                           /* Zyklus-Zeit      */
+    uint64_t cycle_now = now;                           /* cycle time       */
     CHECK(pm_request_on(&pm, 0, cycle_now + 40), "on accepted with newer timestamp");
-    pm_update(&pm, 1.0f, true, cycle_now);              /* aelterer Zyklus  */
+    pm_update(&pm, 1.0f, true, cycle_now);              /* older cycle      */
     CHECK(pm.state == PM_STATE_RUNNING && pm_relay_get(&pm) && pm.fault == PM_FAULT_NONE,
           "older cycle time does not trip MAX_RUNTIME");
     CHECK(pm.m.run_time_s == 0 && pm.m.remaining_s == c.max_on_ms / 1000,
           "run time clamps to 0 instead of wrapping");
-    run(&pm, &now, 1.0f, 20, 100);                      /* 2 s normal weiter*/
+    run(&pm, &now, 1.0f, 20, 100);                      /* 2 s more, normal */
     CHECK(pm.state == PM_STATE_RUNNING && pm.m.run_time_s >= 1, "keeps running normally");
 }
 

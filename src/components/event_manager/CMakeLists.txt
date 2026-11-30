@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
-# Event-Manager: zentrale, entkoppelnde Verteilschicht fuer Systemereignisse
-# (Publish/Subscribe ueber eine FreeRTOS-Queue + Dispatch-Task).
+# Event manager: central, decoupling distribution layer for system events
+# (publish/subscribe via a FreeRTOS queue + dispatch task).
 idf_component_register(
     SRCS "src/event_manager.c"
     INCLUDE_DIRS "include"

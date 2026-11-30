@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock: minimale FreeRTOS-Typen fuer datapoints.c (kein RTOS). */
+ * Host-test mock: minimal FreeRTOS types for datapoints.c (no RTOS). */
 #pragma once
 #include <stdint.h>
 #include <assert.h>

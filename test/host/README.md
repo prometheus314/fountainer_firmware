@@ -60,15 +60,15 @@ macro is `src/selftest/tcheck.h` (also used by the on-target selftest;
 | `test_network_config.c` | `src/network/network_config.c` + real `datapoints.c` + cJSON | defaults from embedded `network.json` (only when unprovisioned, password never logged), backup/restore with flash-wear skip, `Network_Save` 1..4 and unknown, trial state machine across simulated reboots (arm, trial boot, confirm, timeout rollback, power-loss rollback, marker surfacing). |
 | `test_pump_task.c` | `src/device/pump_task.c` + `pump_manager.c` + real `datapoints.c` | init/calibration from datapoints, 1 Hz pressure history, sensor debounce (3 misses -> SENSOR fault, alert, event), fault ack via `Fon_Fault_Ack`, jump filter with re-sync and candidate reset, `Fon_Pressure_Manual/Value` override, `Fon_Pump_Command`, AUTO cycle with min-on, relay failure edges, over-pressure alert hysteresis, sample log rate with/without session and poor link, fault re-alert on reconnect, shutdown. |
 
-**Findings and their status** (see the `BEFUND` comments):
+**Findings and their status** (see the `FINDING` comments):
 
-- Jump filter — FIXED 2026-11-07: dropped jump samples used to count against
+- Jump filter — FIXED: dropped jump samples used to count against
   `PUMP_SENSOR_FAIL_LIMIT` (3) < `PUMP_JUMP_RESYNC_N` (5), so a real level
   change always latched SENSOR before the re-sync could accept it. Dropped
   jump samples now have their own debounce limit `PUMP_JUMP_FAIL_LIMIT` (8):
   a consistent new level re-syncs after 5 samples without a fault, while
   inconsistent jumping (candidate changes) still latches SENSOR after 8.
-- Dry-run reference — REFINED 2026-11-07: `start_bar` is now pulled down to
+- Dry-run reference — REFINED: `start_bar` is now pulled down to
   the lowest *filtered* pressure seen while running (was: the EMA-lagged
   value at switch-on), so the required rise is measured from the trough. A
   dry pump never raises the pressure from any point, so the guard keeps its
@@ -96,7 +96,7 @@ brings its own mock directory, which is searched before `mocks/`:
 
 | Runner | Mocks | Units under test |
 |--------|-------|------------------|
-| `run_device.sh` | `mocks_device/` | `hal.c` (both pin maps), `status_led.c`, `task_measure.c`, `canopen_task.c` behind a TWAI mock, `data_store.c`, `debug.c`, `system.c`, `power_mgmt.c`, task and watchdog tables, further `pump_manager`/`command` edge cases |
+| `run_device.sh` | `mocks_device/` | `hal.c` (board pin map), `status_led.c`, `task_measure.c`, `canopen_task.c` behind a TWAI mock, `data_store.c`, `debug.c`, `system.c`, `power_mgmt.c`, task and watchdog tables, further `pump_manager`/`command` edge cases |
 | `run_network.sh` | `mocks_network/` | local maintenance server (`local_server.c`, `local_protocol.c`, rate limit, buffer pool), `task_com.c`, `ota_task.c`, `wlan_com.c`, `link_quality.c`, `net_utils.c` |
 | `run_components.sh` | `mocks_components/` | `event_manager`, `task_manager`, `app_watchdog`, `logging_core`/`_bridge`/`_flash`, `pressure_history`, `factory_config`, datapoint NVS persistence, further `co_core` edge cases |
 

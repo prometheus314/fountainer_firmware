@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * local_server — lokaler WSS-Server, Transportschicht (firmware_server.md,
- * Umsetzungsplan AP4). Designregeln:
- *   - Der WS-Handler (httpd-Task) bleibt kurz (§22): Groessen-Check,
- *     Rate-Limit, Pool-Puffer, Deskriptor-Queue — nie blockieren (§23).
- *   - Nutzdaten liegen im festen Pool, Queues tragen nur Deskriptoren (§24).
- *   - Slots ueber Counting-Semaphore (§27); lru_purge ist AUS, damit httpd
- *     nicht am Semaphore vorbei aktive Sessions fuer neue Clients opfert.
- *   - Gesendet wird ausschliesslich ueber httpd_queue_work im httpd-Task
- *     (ein TX-Owner pro Socket, §41).
- *   - Ein Client-Fehler schliesst seine SESSION, nie das Geraet (§42).
+ * local_server — local WSS server, transport layer (firmware_server.md).
+ * Design rules:
+ *   - The WS handler (httpd task) stays short (§22): size check,
+ *     rate limit, pool buffer, descriptor queue — never block (§23).
+ *   - Payload lives in the fixed pool, queues carry only descriptors (§24).
+ *   - Slots via a counting semaphore (§27); lru_purge is OFF so that httpd
+ *     does not sacrifice active sessions for new clients behind its back.
+ *   - Sending happens exclusively via httpd_queue_work in the httpd task
+ *     (one TX owner per socket, §41).
+ *   - A client error closes its SESSION, never the device (§42).
  */
 #include "local_server.h"
 
@@ -44,7 +44,7 @@ static const char *TAG = "local_srv";
  * worker_task -> local_protocol_on_frame -> fp_session -> local_send_adapter
  * -> local_server_session_send -> httpd_queue_work(tx_work) -> socket. */
 
-/* ----- Zustaende --------------------------------------------------------- */
+/* ----- State ------------------------------------------------------------- */
 /* desc_kind_t — what a queued descriptor asks the worker to do. */
 typedef enum { DESC_OPEN, DESC_FRAME, DESC_CLOSE } desc_kind_t;
 
@@ -54,7 +54,7 @@ typedef struct {
     uint8_t        kind;          /* desc_kind_t */
     uint8_t        slot;
     uint32_t       conn_id;
-    local_frame_t *frame;         /* nur DESC_FRAME */
+    local_frame_t *frame;         /* DESC_FRAME only */
 } local_desc_t;
 
 /* s_hd        httpd handle; NULL while the server is stopped (gates every send)
@@ -63,14 +63,14 @@ typedef struct {
  * s_ulConnCtr connection generation counter -> local_session_t.connection_id */
 static httpd_handle_t       s_hd;
 static local_session_t      s_astSessions[LOCAL_SERVER_MAX_CLIENTS];
-static SemaphoreHandle_t    s_hSlots;     /* Counting: freie Sessions       */
-static SemaphoreHandle_t    s_hLock;      /* Session-Tabelle                */
+static SemaphoreHandle_t    s_hSlots;     /* counting: free sessions        */
+static SemaphoreHandle_t    s_hLock;      /* session table                  */
 static QueueHandle_t        s_hRxq;
 static uint32_t             s_ulConnCtr;
 
-#include "local_protocol.h"   /* Fountain-Verarbeitung (AP5) */
+#include "local_protocol.h"   /* Fountain processing */
 
-/* ----- TX: einziger Sendeweg (httpd-Task via queue_work) ----------------- */
+/* ----- TX: the only send path (httpd task via queue_work) ---------------- */
 /* tx_job_t — heap work item for httpd_queue_work: target socket + text frame
  * (flexible array member, allocated in local_server_send, freed in tx_work). */
 typedef struct {
@@ -95,9 +95,9 @@ static void tx_work(void *arg)
         .final = true, .type = HTTPD_WS_TYPE_TEXT,
         .payload = (uint8_t *)job->data, .len = job->len,
     };
-    /* Wir laufen bereits im httpd-Task: nur der direkte Sender ist erlaubt.
-     * httpd_ws_send_data() wuerde hier ein weiteres Work-Item queuen und
-     * mit portMAX_DELAY darauf warten -> Deadlock des httpd-Tasks. */
+    /* We already run in the httpd task: only the direct sender is allowed.
+     * httpd_ws_send_data() would queue another work item here and wait
+     * for it with portMAX_DELAY -> deadlock of the httpd task. */
     if (s_hd) {
         esp_err_t e = httpd_ws_send_frame_async(s_hd, job->sockfd, &f);
         if (e != ESP_OK)
@@ -140,7 +140,7 @@ static bool local_server_send(uint8_t slot, uint32_t conn_id, const char *json)
     return true;
 }
 
-/* ----- Session-Verwaltung ------------------------------------------------ */
+/* ----- Session management ------------------------------------------------ */
 /* session_cleanup — release a slot after httpd closed its socket.
  *
  * Normally runs in the worker task (DESC_CLOSE); inline in the httpd task only
@@ -156,7 +156,7 @@ static void session_cleanup(uint8_t ucSlot)
     local_session_t *s = &s_astSessions[ucSlot];
     if (!s->active) return;
     local_protocol_on_close(s);
-    fp_session_close(&s->protocol);      /* Nonces/Seq wischen (§28) */
+    fp_session_close(&s->protocol);      /* wipe nonces/seq (§28) */
     xSemaphoreTake(s_hLock, portMAX_DELAY);
     s->active = false;
     s->state = LOCAL_SESSION_FREE;
@@ -180,7 +180,7 @@ static bool desc_enqueue(uint8_t kind, uint8_t slot, uint32_t conn_id,
 {
     local_desc_t d = { .kind = kind, .slot = slot,
                        .conn_id = conn_id, .frame = frame };
-    if (xQueueSend(s_hRxq, &d, 0) != pdTRUE) {          /* NIE blockieren (§23) */
+    if (xQueueSend(s_hRxq, &d, 0) != pdTRUE) {          /* NEVER block (§23) */
         if (frame) local_buffer_release(frame);
         return false;
     }
@@ -197,7 +197,6 @@ static bool desc_enqueue(uint8_t kind, uint8_t slot, uint32_t conn_id,
  *            and httpd_ssl_stop
  * Calls: desc_enqueue, session_cleanup
  */
-/* httpd ruft das beim Socket-Ende (Client-Close, Fehler, Server-Stop). */
 static void on_sess_free(void *ctx)
 {
     local_session_t *s = ctx;
@@ -205,10 +204,10 @@ static void on_sess_free(void *ctx)
     s->state = LOCAL_SESSION_CLOSING;
     if (!desc_enqueue(DESC_CLOSE, (uint8_t)(s - s_astSessions),
                       s->connection_id, NULL))
-        session_cleanup((uint8_t)(s - s_astSessions));   /* Queue voll: inline */
+        session_cleanup((uint8_t)(s - s_astSessions));   /* queue full: inline */
 }
 
-/* ----- WS-Handler (laeuft im httpd-Task — kurz halten!) ------------------ */
+/* ----- WS handler (runs in the httpd task — keep it short!) -------------- */
 /* ws_drain — read and discard the payload of the frame announced in *pkt.
  *
  * The payload MUST be pulled out of the stream even when it is rejected —
@@ -240,7 +239,7 @@ static esp_err_t ws_accept(httpd_req_t *req)
     if (xSemaphoreTake(s_hSlots, 0) != pdTRUE) {
         logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG,
                 "connection rejected: no free slot");
-        return ESP_FAIL;                                 /* schliesst Socket */
+        return ESP_FAIL;                                 /* closes the socket */
     }
     local_session_t *s = NULL;
     xSemaphoreTake(s_hLock, portMAX_DELAY);
@@ -288,12 +287,12 @@ static esp_err_t ws_accept(httpd_req_t *req)
  */
 static esp_err_t ws_handler(httpd_req_t *req)
 {
-    /* ACHTUNG IDF-Pin: In IDF 5.5.3 ruft httpd den Handler nach dem
-     * WS-Handshake mit method==HTTP_GET auf (httpd_uri.c). IDF 6 tut das
-     * NICHT mehr (return vor uri->handler; stattdessen
-     * CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT) — dieser Zweig wuerde dort
-     * nie laufen: kein Slot, kein sess_ctx. Beim IDF-Upgrade anpassen! */
-    if (req->method == HTTP_GET) return ws_accept(req);  /* Handshake fertig */
+    /* CAUTION IDF pin: in IDF 5.5.3 httpd calls the handler after the WS
+     * handshake with method==HTTP_GET (httpd_uri.c). IDF 6 does NOT do
+     * that any more (return before uri->handler; instead
+     * CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT) — this branch would never
+     * run there: no slot, no sess_ctx. Adapt on an IDF upgrade! */
+    if (req->method == HTTP_GET) return ws_accept(req);  /* handshake done */
 
     local_session_t *s = req->sess_ctx;
     if (!s || !s->active || s->state == LOCAL_SESSION_CLOSING) return ESP_FAIL;
@@ -302,21 +301,21 @@ static esp_err_t ws_handler(httpd_req_t *req)
     httpd_ws_frame_t pkt = { 0 };
     if (httpd_ws_recv_frame(req, &pkt, 0) != ESP_OK) return ESP_FAIL;
 
-    /* Groessen-Limit VOR jeder Verarbeitung (§26); >= wegen NUL fuer cJSON. */
+    /* Size limit BEFORE any processing (§26); >= because of the NUL for cJSON. */
     if (pkt.len >= LOCAL_MAX_FRAME_SIZE) {
         logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG,
                 "frame too large (%u) — forced close", (unsigned)pkt.len);
         return ESP_FAIL;
     }
 
-    if (pkt.type != HTTPD_WS_TYPE_TEXT) {                 /* nur Text (§50) */
-        /* Control-Frames (ping/pong/close) macht httpd selbst; hier landen
-         * v. a. Daten-Frames vom Typ BINARY — leeren, nicht verarbeiten. */
+    if (pkt.type != HTTPD_WS_TYPE_TEXT) {                 /* text only (§50) */
+        /* Control frames (ping/pong/close) are handled by httpd itself; what
+         * arrives here is mainly BINARY data frames — drain, do not process. */
         ws_drain(req, &pkt);
         return ESP_OK;
     }
 
-    /* Rate-Limit: Drop ist billig, wiederholter Missbrauch schliesst (§33). */
+    /* Rate limit: a drop is cheap, repeated abuse closes (§33). */
     if (!local_rate_allow(&s->rate, 1.0f)) {
         const bool bClose = local_rate_violation_note(&s->rate);
         ws_drain(req, &pkt);
@@ -329,7 +328,7 @@ static esp_err_t ws_handler(httpd_req_t *req)
     }
 
     local_frame_t *frame = local_buffer_acquire();
-    if (!frame) {                                         /* Ueberlast (§25) */
+    if (!frame) {                                         /* overload (§25) */
         ws_drain(req, &pkt);
         return ESP_OK;
     }
@@ -345,7 +344,7 @@ static esp_err_t ws_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
-/* ----- Worker (EIN gemeinsamer Task fuer alle Slots, prio 3) ------------- */
+/* ----- Worker (ONE shared task for all slots, prio 3) -------------------- */
 /* timeout_scan — close sessions idle for more than LOCAL_IDLE_TIMEOUT_US (5 min).
  *
  * Worker task, runs on every 1-s queue timeout. Triggers the close through
@@ -388,7 +387,7 @@ static void worker_task(void *arg)
     local_desc_t d;
     for (;;) {
         if (xQueueReceive(s_hRxq, &d, pdMS_TO_TICKS(1000)) != pdTRUE) {
-            timeout_scan();                              /* 1-s-Tick (§43) */
+            timeout_scan();                              /* 1 s tick (§43) */
             continue;
         }
         local_session_t *s = &s_astSessions[d.slot];
@@ -410,7 +409,7 @@ static void worker_task(void *arg)
     }
 }
 
-/* ----- Start/Stop am WLAN-Lebenszyklus ----------------------------------- */
+/* ----- Start/stop tied to the WLAN life cycle ---------------------------- */
 /* s_stWsUri — the single WebSocket endpoint (/ws, subprotocol "fountain"). */
 static const httpd_uri_t s_stWsUri = {
     .uri = "/ws",
@@ -434,7 +433,7 @@ static const httpd_uri_t s_stWsUri = {
 static void server_start(void)
 {
     if (s_hd) return;
-    const char *cert = task_com_tls_client_cert_get();   /* Kombi-Zert (AP1) */
+    const char *cert = task_com_tls_client_cert_get();   /* combined cert */
     const char *key  = task_com_tls_client_key_get();
     const char *ca   = task_com_tls_ca_get();
     if (!cert || !key || !ca) {
@@ -452,17 +451,17 @@ static void server_start(void)
     cfg.cacert_len     = strlen(ca) + 1;
     cfg.port_secure    = LOCAL_SERVER_PORT;
     cfg.session_tickets = false;
-    /* httpd-Socket-Kapazitaet ist NICHT die Session-Policy: die Zaehl-
-     * Semaphore (s_hSlots) erzwingt LOCAL_SERVER_MAX_CLIENTS Fountain-Sessions.
-     * httpd braucht aber MINDESTENS 2 Sockets, um zuverlaessig zu arbeiten
-     * (mit max_open_sockets=1 nimmt esp_https_server nicht einmal die ERSTE
-     * Verbindung sauber an). Der eine Extra-Socket erlaubt zudem, einen ueber
-     * das Limit hinausgehenden Client per Semaphore SAUBER abzuweisen
-     * (ESP_FAIL im GET-Handler) statt ihn auf TCP-Ebene haengen zu lassen. */
+    /* httpd socket capacity is NOT the session policy: the counting
+     * semaphore (s_hSlots) enforces LOCAL_SERVER_MAX_CLIENTS Fountain sessions.
+     * httpd however needs AT LEAST 2 sockets to work reliably (with
+     * max_open_sockets=1 esp_https_server does not even accept the FIRST
+     * connection cleanly). The one extra socket also allows rejecting a
+     * client beyond the limit CLEANLY via the semaphore (ESP_FAIL in the
+     * GET handler) instead of leaving it hanging at TCP level. */
     cfg.httpd.max_open_sockets = LOCAL_SERVER_MAX_CLIENTS < 2
                                      ? 2 : LOCAL_SERVER_MAX_CLIENTS;
-    cfg.httpd.lru_purge_enable = false;   /* Slots regelt das Semaphore (§27) */
-    cfg.httpd.task_priority    = 4;       /* unter pump (6) und Cloud (5)     */
+    cfg.httpd.lru_purge_enable = false;   /* slots: the semaphore rules (§27) */
+    cfg.httpd.task_priority    = 4;       /* below pump (6) and cloud (5)     */
     cfg.httpd.core_id          = tskNO_AFFINITY;
     cfg.httpd.ctrl_port        = 32769;
 
@@ -491,8 +490,8 @@ static void server_stop(void)
 {
     if (!s_hd) return;
     httpd_handle_t hd = s_hd;
-    s_hd = NULL;                     /* keine neuen TX-Jobs mehr */
-    httpd_ssl_stop(hd);              /* schliesst Sockets -> on_sess_free */
+    s_hd = NULL;                     /* no new TX jobs from now  */
+    httpd_ssl_stop(hd);              /* closes sockets -> on_sess_free    */
     logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG, "stopped");
 }
 

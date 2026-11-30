@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock: heap_caps als konstante Werte. */
+ * Host-test mock: heap_caps as constant values. */
 #pragma once
 #include <stddef.h>
 

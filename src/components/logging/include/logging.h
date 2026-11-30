@@ -13,17 +13,14 @@ extern "C" {
 
 /* =============================================================
  * logging — structured, switchable diagnostics records
- * (Logging_v1.md, work package 3).
+ * (Logging_v1.md).
  *
  *   RAM ring (static, 16 KiB byte ring): runtime records, pulled by the
  *   Linux server via the protocol messages log_read/log_batch.
- *   Flash tier (previous-boot log): DISABLED until the logstore
- *   partition exists (USB milestone, package 5) — the API is
- *   already in place and reports "not available".
- *   (Status: the flash tier IS implemented in logging_flash.c and
- *   activates itself at runtime when the "logstore" partition is
- *   present — see partitions.csv; the text above describes the
- *   behaviour on devices with the old partition table.)
+ *   Flash tier (previous-boot log, logging_flash.c): activates itself
+ *   at runtime when the "logstore" partition is present — see
+ *   partitions.csv. On devices with the old partition table it stays
+ *   disabled and the API reports "not available".
  *
  * Records carry semantics in (module_id, event_id, args[]); the
  * short text is a diagnosis aid, the server renders the human-

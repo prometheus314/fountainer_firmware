@@ -28,7 +28,7 @@ def write_if_changed(path: Path, content: str) -> None:
     """Write content only when it differs, so unchanged files keep their mtime."""
     if not path.exists() or path.read_text(encoding="utf-8") != content:
         path.write_text(content, encoding="utf-8")
-        print(f"ensure_network_json: {path.name} regeneriert")
+        print(f"ensure_network_json: {path.name} regenerated")
 
 
 # --- 1+2: network.json -> network_json_gen.c ---------------------------------
@@ -37,7 +37,7 @@ real = netdir / "network.json"
 example = netdir / "network.json.example"
 if not real.exists():
     shutil.copyfile(example, real)
-    print(f"ensure_network_json: {real} aus {example.name} erzeugt")
+    print(f"ensure_network_json: {real} created from {example.name}")
 
 write_if_changed(netdir / "network_json_gen.c", (
     "/* AUTO-GENERATED from src/network.json by tools/ensure_network_json.py.\n"
@@ -57,19 +57,19 @@ def pem(name: str) -> str:
 
 ca, crt, key = pem("ca.crt.pem"), pem("client.crt.pem"), pem("client.key.pem")
 
-# Serienfertigung: Produktions-Images sind fuer ALLE Geraete identisch — die
-# geraeteindividuelle Identitaet (Client-Zertifikat/-Key) kommt aus der
-# factory-NVS-Partition, NIE aus dem Binary. Die gemeinsame CA bleibt drin.
+# Series production: production images are identical for ALL devices — the
+# per-device identity (client certificate/key) comes from the factory NVS
+# partition, NEVER from the binary. The shared CA stays embedded.
 if env["PIOENV"] == "esp32s3_prod":  # noqa: F821
     if not ca:
-        raise SystemExit("ensure_network_json: FEHLER — ca.crt.pem fehlt, "
-                         "Produktions-Build ohne CA verboten")
+        raise SystemExit("ensure_network_json: ERROR — ca.crt.pem missing, "
+                         "production build without CA not allowed")
     crt = key = ""
-    print("ensure_network_json: esp32s3_prod — Client-Zertifikat/-Key werden "
-          "NICHT eingebettet (Identitaet aus factory-Partition)")
+    print("ensure_network_json: esp32s3_prod — client certificate/key are "
+          "NOT embedded (identity from the factory partition)")
 elif not (ca and crt and key):
-    print("ensure_network_json: WARNUNG — TLS-Material unvollstaendig, "
-          "Firmware faellt auf Klartext-ws:// zurueck")
+    print("ensure_network_json: WARNING — TLS material incomplete, "
+          "firmware falls back to plaintext ws://")
 
 write_if_changed(netdir / "certs_gen.c", (
     "/* AUTO-GENERATED from src/certs/ by tools/ensure_network_json.py.\n"

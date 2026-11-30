@@ -13,7 +13,7 @@ extern "C" {
 
 /* =============================================================
  * app_watchdog — channel-based PROGRESS supervision with staged
- * recovery (Watchdog_v1.md, work package 4).
+ * recovery (Watchdog_v1.md).
  *
  * Principles:
  *   - a heartbeat is reported only after REAL, completed work

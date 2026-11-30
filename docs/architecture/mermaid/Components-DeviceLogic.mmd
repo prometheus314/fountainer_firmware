@@ -1,0 +1,66 @@
+graph LR
+  linkStyle default fill:#ffffff
+
+  subgraph diagram ["Component View: Fountainer device - Firmware application"]
+    style diagram fill:#ffffff,stroke:#ffffff
+
+    5["<div style='font-weight: bold'>Pump</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Well pump, switched by a<br />solid-state relay.</div>"]
+    style 5 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
+    6["<div style='font-weight: bold'>Pressure sensor</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>0.5-4.5 V pressure sensor on<br />the ADS1115 (I2C).</div>"]
+    style 6 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
+    7["<div style='font-weight: bold'>CANopen master</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Optional CANopen master on<br />the CAN bus (TWAI).</div>"]
+    style 7 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
+
+    subgraph 8 ["Fountainer device"]
+      style 8 fill:#ffffff,stroke:#0b4884,color:#0b4884
+
+      subgraph 9 ["Firmware application"]
+        style 9 fill:#ffffff,stroke:#2e6295,color:#2e6295
+
+        11["<div style='font-weight: bold'>task_manager</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/components/task_manager]</div><div style='font-size: 80%; margin-top:10px'>Periodic tasks from the task<br />table, runtime/stack<br />monitoring.</div>"]
+        style 11 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        13["<div style='font-weight: bold'>event_manager</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/components/event_manager]</div><div style='font-size: 80%; margin-top:10px'>Publish/subscribe bus with<br />its own dispatch task.</div>"]
+        style 13 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        14["<div style='font-weight: bold'>datapoints</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/components/datapoints]</div><div style='font-size: 80%; margin-top:10px'>Datapoint catalogue<br />(dp_list.def): RAM storage,<br />validation, NVS persistence.</div>"]
+        style 14 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        17["<div style='font-weight: bold'>core</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/core]</div><div style='font-size: 80%; margin-top:10px'>Reboot path, debug output,<br />power management, data_store.</div>"]
+        style 17 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        25["<div style='font-weight: bold'>pump_task</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/device]</div><div style='font-size: 80%; margin-top:10px'>200 ms control loop: read<br />pressure, state machine,<br />relay.</div>"]
+        style 25 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        26["<div style='font-weight: bold'>pump_manager</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/device]</div><div style='font-size: 80%; margin-top:10px'>Pure state machine:<br />hysteresis, run times, dry<br />run, demand classes.</div>"]
+        style 26 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        27["<div style='font-weight: bold'>task_measure</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/device]</div><div style='font-size: 80%; margin-top:10px'>Chip temperature every 5 s.</div>"]
+        style 27 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        28["<div style='font-weight: bold'>hal</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/device]</div><div style='font-size: 80%; margin-top:10px'>Board I/O: ADS1115, relay,<br />status LEDs, CAN transceiver.</div>"]
+        style 28 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        29["<div style='font-weight: bold'>command</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/device]</div><div style='font-size: 80%; margin-top:10px'>RPCs: set_state,<br />turn_on_duration, restart,<br />reboot.</div>"]
+        style 29 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        30["<div style='font-weight: bold'>canopen</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/device, src/components/canopen]</div><div style='font-size: 80%; margin-top:10px'>CANopen slave: TWAI binding<br />(canopen_task) and pure CiA<br />301 core (co_core).</div>"]
+        style 30 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        31["<div style='font-weight: bold'>pressure_history</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/components/pressure_history]</div><div style='font-size: 80%; margin-top:10px'>1 Hz pressure ring for<br />backfilling the server chart.</div>"]
+        style 31 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        32["<div style='font-weight: bold'>selftest</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/selftest]</div><div style='font-size: 80%; margin-top:10px'>On-target self-test (test<br />image only, FW_SELFTEST).</div>"]
+        style 32 fill:#85bbf0,stroke:#5d82a8,color:#000000
+      end
+
+    end
+
+    11-. "<div>200 ms</div><div style='font-size: 70%'></div>" .->25
+    11-. "<div>5 s</div><div style='font-size: 70%'></div>" .->27
+    11-. "<div>10 ms</div><div style='font-size: 70%'></div>" .->30
+    25-. "<div>Inputs, decision</div><div style='font-size: 70%'></div>" .->26
+    25-. "<div>Read pressure, relay</div><div style='font-size: 70%'></div>" .->28
+    25-. "<div>1 sample/s</div><div style='font-size: 70%'></div>" .->31
+    25-. "<div>Fon_*</div><div style='font-size: 70%'></div>" .->14
+    25-. "<div>State, errors</div><div style='font-size: 70%'></div>" .->13
+    27-. "<div>Chip temperature</div><div style='font-size: 70%'></div>" .->28
+    27-. "<div>System_Temperature</div><div style='font-size: 70%'></div>" .->14
+    29-. "<div>set_state, restart</div><div style='font-size: 70%'></div>" .->25
+    29-. "<div>Reboot</div><div style='font-size: 70%'></div>" .->17
+    30-. "<div>Object dictionary 0x2000+</div><div style='font-size: 70%'></div>" .->14
+    7-. "<div>SDO/PDO, NMT</div><div style='font-size: 70%'>[TWAI]</div>" .->30
+    28-. "<div>SSR</div><div style='font-size: 70%'></div>" .->5
+    28-. "<div>I2C</div><div style='font-size: 70%'></div>" .->6
+    32-. "<div>Scenarios</div><div style='font-size: 70%'></div>" .->26
+
+  end

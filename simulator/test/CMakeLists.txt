@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
 #
-# Tests des Drucksimulators: Modell/Szenarien/CLI (Catch2) und ein Dry-Run-
-# Smoke ueber alle Szenarien. Alle Tests heissen sim_*, damit ctest -R '^sim_'
-# sie vom (nicht gebauten) Framework-Test unterscheidet.
+# Tests of the pressure simulator: model/scenarios/CLI (Catch2) and a dry-run
+# smoke test over all scenarios. All tests are named sim_* so that
+# ctest -R '^sim_' tells them apart from the (not built) framework test.
 find_package(Catch2 3 REQUIRED)
 
 add_executable(sim_unit_tests test_pressure_model.cpp test_scenarios_cli.cpp)

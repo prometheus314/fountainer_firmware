@@ -24,11 +24,11 @@ if(PROJECT_VER STREQUAL "")
 endif()
 message(STATUS "Fountain firmware PROJECT_VER = ${PROJECT_VER} (from version.txt)")
 
-# Die wiederverwendbaren Komponenten (datapoints, clientside_protocol) liegen
-# unter src/components/ statt im Standard-Suchpfad <projekt>/components.
-# APPEND (nicht set!): PlatformIO liefert ueber diese Variable bereits das
-# src/-Verzeichnis als Hauptkomponente — ein Ueberschreiben wuerde das
-# Haupttarget entfernen ("Couldn't find the main target of the project").
+# The reusable components (datapoints, clientside_protocol) live under
+# src/components/ instead of the default search path <project>/components.
+# APPEND (not set!): PlatformIO already passes the src/ directory as the
+# main component through this variable — overwriting it would remove the
+# main target ("Couldn't find the main target of the project").
 list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_SOURCE_DIR}/src/components")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)

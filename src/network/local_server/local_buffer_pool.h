@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * local_buffer_pool — fester RX-Frame-Pool des lokalen WSS-Servers
- * (firmware_server.md §24-§26): Netzwerkdaten duerfen keinen
- * unkontrollierten Heap-Verbrauch verursachen; die Queues transportieren
- * nur Deskriptoren, die Nutzdaten liegen hier.
+ * local_buffer_pool — fixed RX frame pool of the local WSS server
+ * (firmware_server.md §24-§26): network data must not cause uncontrolled
+ * heap usage; the queues carry only descriptors, the payload lives
+ * here.
  */
 #pragma once
 
@@ -16,7 +16,7 @@
  * lists, dp_write batches <= ~1.5 KB, script chunks <= 700 B); replies are
  * built on the heap and never pass through this pool. */
 #define LOCAL_MAX_FRAME_SIZE  2048
-#define LOCAL_FRAME_POOL_COUNT   2   /* 4 KB statisch */
+#define LOCAL_FRAME_POOL_COUNT   2   /* 4 KB static */
 
 /* One RX frame: `length` payload bytes in `data`, NUL-terminated by the
  * receiver (ws_handler), so `data` can be handed to cJSON directly. */
@@ -28,7 +28,7 @@ typedef struct {
 /* Create the pool mutex (once) and mark all frames free. From local_server_init. */
 void local_buffer_pool_init(void);
 
-/* NULL wenn erschoepft (Ueberlast — Zaehler fuehrt der Aufrufer). */
+/* NULL when exhausted (overload — the caller keeps the counter). */
 /* acquire: httpd task (ws_handler); release: worker task after processing, or
  * the httpd task on enqueue/recv failure. Mutex-protected, never blocks long. */
 local_frame_t *local_buffer_acquire(void);

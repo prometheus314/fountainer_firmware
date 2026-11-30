@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock: Logging als No-op. */
+ * Host-test mock: logging as a no-op. */
 #pragma once
 
 #define ESP_LOGE(tag, ...) ((void)0)

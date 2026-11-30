@@ -461,7 +461,7 @@ static void handle_log_read(fp_session_t *s, const cJSON *m, bool prev_boot) {
 
 /* handle_history_read — serve history_read with a history_batch reply.
  *
- * history_read (auth=control): Druck-Historie nachlesen — Muster log_read.
+ * history_read (auth=control): read back the pressure history, like log_read.
  * Same shape as handle_log_read for the 1-Hz pressure history: since_seq cursor,
  * max_samples (FP_HISTORY_DEFAULT_SAMPLES, clamped to FP_HISTORY_MAX_SAMPLES so
  * the reply fits the local server's 4-KB frame). Unverified requests are dropped without reply; without
@@ -609,9 +609,9 @@ bool fp_session_message_handle(fp_session_t *s, const char *json) {
             if (s->cfg->on_ready) s->cfg->on_ready(s->cfg->user);
             break;
         case FP_MSG_DP_READ:  handle_dp_read(s, m);  break;
-        /* Control-Nachrichten (Schreiben/Kommandos/Log-Pull) erst im RUNNING-
-         * Zustand (nach ota_none) — nicht schon nach hello_ack. Sonst werden
-         * sie ignoriert (kein halb-etablierter Schreibzugriff). */
+        /* Control messages (writes/commands/log pull) only in the RUNNING
+         * state (after ota_none), not already after hello_ack. Otherwise
+         * they are ignored (no half-established write access). */
         case FP_MSG_COMMAND:  if (s->running) handle_command(s, m);  break;
         case FP_MSG_DP_WRITE: if (s->running) handle_dp_write(s, m); break;
         case FP_MSG_LOG_READ:      if (s->running) handle_log_read(s, m, false); break;

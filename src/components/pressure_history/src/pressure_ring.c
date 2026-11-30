@@ -50,7 +50,7 @@ uint32_t pressure_ring_push(pressure_ring_t *r, uint16_t pressure_mbar,
         r->count++;
         if (r->count > r->high_watermark) r->high_watermark = r->count;
     } else {
-        r->overwritten++;          /* aeltestes Sample verdraengt (DROP_OLDEST) */
+        r->overwritten++;          /* oldest sample evicted (DROP_OLDEST) */
     }
     return seq;
 }
@@ -73,14 +73,14 @@ size_t pressure_ring_read_since(const pressure_ring_t *r, uint32_t since_seq,
      * handed out the whole ring instead of nothing. */
     if (since_seq >= r->next_seq - 1u) return 0;
 
-    uint32_t first = r->next_seq - r->count;        /* aelteste verfuegbare Seq */
+    uint32_t first = r->next_seq - r->count;        /* oldest available seq */
     uint32_t from  = (since_seq + 1u > first) ? since_seq + 1u : first;
     if (from >= r->next_seq) return 0;
 
     uint32_t avail = r->next_seq - from;
     size_t n = (avail < max) ? avail : max;
 
-    /* Index des Samples mit Seq `from`: aeltestes liegt bei head - count. */
+    /* Index of the sample with seq `from`: the oldest sits at head - count. */
     uint32_t oldest_idx = (uint32_t)(r->head + r->capacity - r->count) % r->capacity;
     uint32_t idx = (oldest_idx + (from - first)) % r->capacity;
     for (size_t i = 0; i < n; i++) {

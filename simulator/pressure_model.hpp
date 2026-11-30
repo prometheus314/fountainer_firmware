@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 //
-// Reines Druckmodell des Simulators:
-// keine Netzabhaengigkeit, keine Uhr — step(dt, relais) liefert den
-// naechsten Druckwert in mbar. Dadurch ist das Modell ohne Geraet testbar
-// (simulator/test) und die Schrittweite der Schleife ist unerheblich.
+// Pure pressure model of the simulator:
+// no network dependency, no clock — step(dt, relay) returns the next
+// pressure value in mbar. This makes the model testable without a device
+// (simulator/test) and the step size of the loop does not matter.
 //
-// Rampen sind "Boegen": eine Smoothstep-S-Kurve mit der angegebenen
-// MITTLEREN Steigung (Dauer = |dp| / rate). Jeder Relaiswechsel startet eine
-// neue Rampe vom aktuellen Druck aus, der Verlauf bleibt stetig.
+// Ramps are "arcs": a smoothstep S-curve with the given MEAN slope
+// (duration = |dp| / rate). Every relay change starts a new ramp from the
+// current pressure, the curve stays continuous.
 #pragma once
 
 #include <algorithm>
@@ -19,48 +19,48 @@
 namespace fountainer::sim {
 
 struct ModelParams {
-    double floor_mbar = 40.0;        // Ruhedruck ohne Pumpe
-    double plateau_mbar = 3500.0;    // Zielniveau bei EIN (konstant waehrend SSR an)
-    double rate_up = 500.0;          // mittlere Steigung Anstieg [mbar/s]
-    double rate_down = 500.0;        // mittlere Steigung Abbau [mbar/s]
-    double noise_mbar = 0.0;         // gleichverteiltes Rauschen +- [mbar]
+    double floor_mbar = 40.0;        // resting pressure without pump
+    double plateau_mbar = 3500.0;    // target level when ON (constant while the SSR is on)
+    double rate_up = 500.0;          // mean slope of the rise [mbar/s]
+    double rate_down = 500.0;        // mean slope of the decay [mbar/s]
+    double noise_mbar = 0.0;         // uniformly distributed noise +- [mbar]
 
-    // Welle auf dem Plateau (Fehler 1): pendelt plateau_mbar .. wave_high_mbar.
-    double wave_high_mbar = 0.0;     // 0 = keine Welle
+    // Wave on the plateau (fault 1): swings plateau_mbar .. wave_high_mbar.
+    double wave_high_mbar = 0.0;     // 0 = no wave
     double wave_period_s = 10.0;
 
-    // Periodischer Einbruch (Fehler 2): alle drop_period_s vom Plateau auf
-    // drop_to_mbar (drop_rate), drop_hold_s halten, mit drop_rate zurueck.
-    double drop_period_s = 0.0;      // 0 = kein Einbruch
+    // Periodic drop (fault 2): every drop_period_s from the plateau to
+    // drop_to_mbar (drop_rate), hold drop_hold_s, back at drop_rate.
+    double drop_period_s = 0.0;      // 0 = no drop
     double drop_to_mbar = 1500.0;
     double drop_hold_s = 10.0;
     double drop_rate = 500.0;
 
-    // Totes System (Fehler 3): nur Rauschband, Relais ohne Wirkung.
+    // Dead system (fault 3): only a noise band, relay without effect.
     bool dead = false;
     double dead_low_mbar = 30.0;
     double dead_high_mbar = 50.0;
 
-    // Nachlauf: nach AUS folgt der Druck noch coast_s der EIN-Trajektorie
-    // (Pumpe laeuft nach / Druckspeicher) — Ueberdruck trotz Abschaltung.
+    // Coast: after OFF the pressure follows the ON trajectory for another
+    // coast_s (pump coasting / pressure tank) — overpressure despite switch-off.
     double coast_s = 0.0;
-    // Relais klemmt: ab dem ersten EIN wirkt es dauerhaft.
+    // Relay stuck: from the first ON it stays effective permanently.
     bool relay_stuck = false;
-    // Rohrbruch: nach break_after_s auf dem Plateau faellt der Druck mit
-    // break_rate auf break_to_mbar und bleibt dort, solange EIN.
-    double break_after_s = 0.0;      // 0 = kein Bruch
+    // Pipe break: after break_after_s on the plateau the pressure falls at
+    // break_rate to break_to_mbar and stays there while ON.
+    double break_after_s = 0.0;      // 0 = no break
     double break_to_mbar = 200.0;
     double break_rate = 2000.0;
-    // Sensor-Glitch: alle glitch_period_s fuer glitch_len_s der Wert
-    // glitch_value_mbar statt des Modells.
-    double glitch_period_s = 0.0;    // 0 = kein Glitch
+    // Sensor glitch: every glitch_period_s, for glitch_len_s, the value
+    // glitch_value_mbar instead of the model.
+    double glitch_period_s = 0.0;    // 0 = no glitch
     double glitch_len_s = 1.0;
     double glitch_value_mbar = 0.0;
 };
 
 enum class Phase { Idle, RampUp, Plateau, Wave, DropDown, DropHold, DropUp, RampDown, Coast, Break, Dead, Glitch };
 
-// Phasenname fuer Statuszeile und CSV.
+// Phase name for status line and CSV.
 constexpr std::string_view to_string(Phase phase)
 {
     switch (phase) {
@@ -82,14 +82,14 @@ constexpr std::string_view to_string(Phase phase)
 
 class PressureModel {
 public:
-    // Startet im Ruhedruck; seed bestimmt die Rauschfolge (0 wird ersetzt, weil
-    // xorshift mit 0 stehen bliebe).
+    // Starts at resting pressure; seed determines the noise sequence (0 is
+    // replaced because xorshift would get stuck at 0).
     explicit PressureModel(ModelParams params, std::uint32_t seed = 1)
         : params_(params), seed_(seed == 0 ? 0x9E3779B9u : seed), rng_(seed_), p_(params.floor_mbar), out_(params.floor_mbar)
     {
     }
 
-    // Einen Zeitschritt rechnen; Rueckgabe: Ausgangswert inkl. Rauschen [mbar].
+    // Compute one time step; returns the output value incl. noise [mbar].
     double step(double dt_s, bool relay_on)
     {
         if (dt_s < 0.0) dt_s = 0.0;
@@ -106,14 +106,14 @@ public:
             if (relay_on) stuck_latched_ = true;
             effective = relay_on || stuck_latched_;
         }
-        // Nachlauf: AUS-Flanke startet den Coast-Timer, solange laeuft die EIN-Trajektorie weiter.
+        // Coast: the OFF edge starts the coast timer; until it expires the ON trajectory continues.
         if (!effective && on_ && !coasting_ && params_.coast_s > 0.0) {
             coasting_ = true;
             coast_left_ = params_.coast_s;
         }
         if (coasting_) {
             if (effective) {
-                coasting_ = false;   // wieder EIN: normaler Betrieb
+                coasting_ = false;   // ON again: normal operation
             } else if (coast_left_ > 0.0) {
                 coast_left_ -= dt_s;
                 effective = true;
@@ -166,15 +166,15 @@ public:
         return out_;
     }
 
-    [[nodiscard]] double clean() const noexcept { return p_; }     // ohne Rauschen/Glitch
-    [[nodiscard]] double output() const noexcept { return out_; }  // letzter Ausgangswert
-    [[nodiscard]] Phase phase() const noexcept { return phase_; }  // Phase des letzten Schritts
-    [[nodiscard]] double time() const noexcept { return t_; }      // Modellzeit seit Start [s]
-    [[nodiscard]] double time_on() const noexcept { return on_ ? t_on_ : 0.0; }   // Dauer des laufenden EIN [s]
-    [[nodiscard]] bool effective_relay() const noexcept { return on_; }           // Relais inkl. Nachlauf/Klemmen
+    [[nodiscard]] double clean() const noexcept { return p_; }     // without noise/glitch
+    [[nodiscard]] double output() const noexcept { return out_; }  // last output value
+    [[nodiscard]] Phase phase() const noexcept { return phase_; }  // phase of the last step
+    [[nodiscard]] double time() const noexcept { return t_; }      // model time since start [s]
+    [[nodiscard]] double time_on() const noexcept { return on_ ? t_on_ : 0.0; }   // duration of the current ON [s]
+    [[nodiscard]] bool effective_relay() const noexcept { return on_; }           // relay incl. coast/stuck
     [[nodiscard]] const ModelParams& params() const noexcept { return params_; }
 
-    // Smoothstep-Bogen: u in [0,1] -> [0,1], Mittelwert der Steigung = 1.
+    // Smoothstep arc: u in [0,1] -> [0,1], mean slope = 1.
     static double smooth(double u)
     {
         u = std::clamp(u, 0.0, 1.0);
@@ -187,7 +187,7 @@ private:
         bool active = false;
     };
 
-    // Neue Rampe vom aktuellen Druck nach `to`; rate <= 0 bedeutet Sprung.
+    // New ramp from the current pressure to `to`; rate <= 0 means a jump.
     void begin_ramp(double to, double rate)
     {
         ramp_.from = p_;
@@ -197,7 +197,7 @@ private:
         ramp_.active = true;
     }
 
-    // Rampe um dt weiterfahren; liefert den Druck und beendet sie am Ziel.
+    // Advance the ramp by dt; returns the pressure and ends it at the target.
     double advance_ramp(double dt)
     {
         ramp_.elapsed += dt;
@@ -208,7 +208,7 @@ private:
         return ramp_.from + (ramp_.to - ramp_.from) * smooth(ramp_.elapsed / ramp_.duration);
     }
 
-    // Abweichung vom Plateau als Funktion der Plateauzeit (Welle / Einbruch).
+    // Deviation from the plateau as a function of the plateau time (wave / drop).
     double modulation(double t, Phase& phase) const
     {
         phase = Phase::Plateau;
@@ -236,10 +236,10 @@ private:
         return offset;
     }
 
-    // Gleichverteilte Zufallszahl in [low, high).
+    // Uniformly distributed random number in [low, high).
     double uniform(double low, double high)
     {
-        rng_ ^= rng_ << 13;   // xorshift32: deterministisch je Seed
+        rng_ ^= rng_ << 13;   // xorshift32: deterministic per seed
         rng_ ^= rng_ >> 17;
         rng_ ^= rng_ << 5;
         const double u = static_cast<double>(rng_) / 4294967296.0;

@@ -1,23 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * local_protocol — Fountain v2.2 ueber den lokalen WSS-Transport
- * (firmware_server.md §4/§5, Umsetzungsplan AP5).
+ * local_protocol — Fountain v2.2 over the local WSS transport
+ * (firmware_server.md §4/§5).
  *
- * Der ESP32 bleibt das Fountain-DEVICE: pro akzeptierter Verbindung sendet
- * ER hello; der Wartungs-Client (Fountain-SERVER-Rolle) antwortet hello_ack,
- * verifiziert den signierten ota_check-Proof und schaltet mit ota_none auf
- * RUNNING (§48 Variante A — null Protokollaenderung).
+ * The ESP32 remains the Fountain DEVICE: for every accepted connection IT
+ * sends hello; the maintenance client (Fountain SERVER role) answers
+ * hello_ack, verifies the signed ota_check proof and switches to RUNNING
+ * with ota_none (§48 variant A — zero protocol change).
  *
- * CONTROL-PARITAET: on_dp_write/on_command/fill_log_batch/on_log_ack_prev/
- * fill_history_batch sind
- * gesetzt und rufen die GEMEINSAME Cloud-Anwendungslogik (task_com_apply_*) —
- * identischer Funktionsumfang wie die Web-UI. Der Isolationsvertrag bleibt
- * gewahrt: die task_com_apply_*-Varianten rufen KEIN power_mgmt_activity_note()
- * (lokale Sessions halten das Geraet nicht im HIGH-Power-Modus); on_ready/
- * on_session_lost/on_alive/on_ota/fill_changes bleiben NULL — lokale Sessions
- * beruehren weder Cloud-Events (Config-Backup!) noch den WD_SESSION-Watchdog
- * noch die On-Change-Baseline.
+ * CONTROL PARITY: on_dp_write/on_command/fill_log_batch/on_log_ack_prev/
+ * fill_history_batch are set and call the SHARED cloud application logic
+ * (task_com_apply_*) — the same feature set as the web UI. The isolation
+ * contract is kept: the task_com_apply_* variants do NOT call
+ * power_mgmt_activity_note() (local sessions do not hold the device in
+ * HIGH power mode); on_ready/on_session_lost/on_alive/on_ota/fill_changes
+ * stay NULL — local sessions touch neither cloud events (config backup!)
+ * nor the WD_SESSION watchdog nor the on-change baseline.
  */
 #include <stdio.h>
 
@@ -32,7 +31,7 @@
 
 static const char *TAG = "local_proto";
 
-#define LOCAL_JSON_STRIKES_MAX 3      /* ungueltige Nachrichten -> close (§33) */
+#define LOCAL_JSON_STRIKES_MAX 3      /* invalid messages -> close (§33)       */
 
 /* ----- Callbacks --------------------------------------------------------- */
 /* cb_local_fill_snapshot — fp_config_t.fill_snapshot for local sessions.
@@ -50,11 +49,11 @@ static void cb_local_fill_snapshot(cJSON *dp_out, const cJSON *names, void *user
     if (names && cJSON_GetArraySize((cJSON *)names) > 0)
         dp_read_into(names, dp_out, NULL);
     else
-        dp_report_full_noreset(dp_out);   /* Cloud-Baseline unangetastet */
+        dp_report_full_noreset(dp_out);   /* cloud baseline untouched */
 }
 
-/* dp_write/command/log_read: gemeinsame Cloud-Logik (kein power_note). Duenne
- * Wrapper wegen des zusaetzlichen user-Parameters der fp_config-Callbacks. */
+/* dp_write/command/log_read: shared cloud logic (no power_note). Thin
+ * wrappers because of the extra user parameter of the fp_config callbacks. */
 /* cb_local_on_dp_write — fp_config_t.on_dp_write for local sessions.
  *
  * local_worker task; the frame was MAC-verified by fp_session (same HMAC key
@@ -82,8 +81,8 @@ static void cb_local_on_command(const cJSON *cmd_msg, cJSON *result_out, void *u
     task_com_apply_command(cmd_msg, result_out);
 }
 
-/* ----- lokale fp_config_t (eine Instanz fuer beide Slots) ---------------- */
-static fp_config_t s_stLocalCfg;          /* langlebig — Sessions referenzieren */
+/* ----- local fp_config_t (one instance for all slots) -------------------- */
+static fp_config_t s_stLocalCfg;          /* long-lived — sessions reference it */
 /* s_acSerialHex: serial as %016llX (fp_config.serial). */
 static char        s_acSerialHex[17];
 
@@ -107,28 +106,28 @@ static const fp_config_t *local_cfg_get(void)
                  (unsigned long long)fc->serial);
         s_stLocalCfg.device_id     = fc->device_id;
         s_stLocalCfg.serial        = s_acSerialHex;
-        s_stLocalCfg.bearer_token  = "";            /* lokal kein Bearer (Plan) */
+        s_stLocalCfg.bearer_token  = "";            /* no bearer locally        */
         s_stLocalCfg.auth_kid      = fc->hmac_kid;
         s_stLocalCfg.auth_key      = fc->hmac_key;
         s_stLocalCfg.auth_key_len  = sizeof fc->hmac_key;
         s_stLocalCfg.fw_version    = esp_app_get_description()->version;
         s_stLocalCfg.hw_rev        = fc->hw_rev;
-        s_stLocalCfg.heartbeat_s   = 0;             /* kein periodischer Tick  */
+        s_stLocalCfg.heartbeat_s   = 0;             /* no periodic tick         */
         s_stLocalCfg.report_s      = 0;
         s_stLocalCfg.fill_snapshot = cb_local_fill_snapshot;
-        /* CONTROL-Paritaet: Schreiben/Kommandos/Log-Pull wie die Cloud. */
+        /* Control parity: writes/commands/log pull like the cloud. */
         s_stLocalCfg.on_dp_write     = cb_local_on_dp_write;
         s_stLocalCfg.on_command      = cb_local_on_command;
         s_stLocalCfg.fill_log_batch  = task_com_fill_log_batch;
         s_stLocalCfg.on_log_ack_prev = task_com_log_ack_prev;
         s_stLocalCfg.fill_history_batch = task_com_fill_history_batch;
-        /* Bewusst NULL: on_ready/on_session_lost/on_alive/on_ota/fill_changes
-         * (Kopfkommentar — Cloud-Isolation). */
+        /* Deliberately NULL: on_ready/on_session_lost/on_alive/on_ota/fill_changes
+         * (see file header — cloud isolation). */
     }
     return &s_stLocalCfg;
 }
 
-/* ----- Transport-Adapter -------------------------------------------------- */
+/* ----- Transport adapter -------------------------------------------------- */
 /* local_send_adapter — fp_transport_send_t: route a frame to this session's socket.
  *
  * ctx is the local_session_t registered in local_protocol_on_open. The JSON is
@@ -141,7 +140,7 @@ static bool local_send_adapter(void *ctx, const char *json)
     return local_server_session_send((local_session_t *)ctx, json);
 }
 
-/* ----- Hooks aus local_server.c (ueberschreiben die weak-Defaults) -------- */
+/* ----- Hooks called from local_server.c ----------------------------------- */
 /* local_protocol_on_open — new connection: init the Fountain session, send hello.
  *
  * local_worker task (DESC_OPEN). Binds fp_session to the shared config and
@@ -192,7 +191,7 @@ void local_protocol_on_frame(local_session_t *s, const char *json)
  */
 void local_protocol_on_close(local_session_t *s)
 {
-    /* fp_session_close() (Zeroization) macht local_server.c im Cleanup. */
+    /* fp_session_close() (zeroisation) is done by local_server.c in cleanup. */
     logging(LOG_TARGET_AUTO, DBG_LVL_MEDIUM, TAG,
             "local session closed (conn %u, running=%d)",
             (unsigned)s->connection_id, (int)fp_session_running(&s->protocol));

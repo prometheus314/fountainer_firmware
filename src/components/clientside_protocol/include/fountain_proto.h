@@ -100,8 +100,8 @@ typedef struct {
     /* Server acknowledged the previous-boot log -> slot may be reclaimed. */
     bool (*on_log_ack_prev)(uint32_t boot_id, void *user);
 
-    /* Druck-Historie (drucksensor_datenstruktur.md): fuellt den history_batch-
-     * Body — Samples mit seq > since_seq als [seq,ts_ms,mbar,status]-Arrays
+    /* Pressure history (pressure_sensor_data_structure.md): fills the history_batch
+     * body - samples with seq > since_seq as [seq,ts_ms,mbar,status] arrays
      * plus next_seq/first_seq_available/overwritten/high_watermark/now_ms. */
     void (*fill_history_batch)(cJSON *body_out, uint32_t since_seq,
                                uint32_t max_samples, void *user);

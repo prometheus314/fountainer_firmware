@@ -5,32 +5,32 @@
 #include <stdbool.h>
 
 /* =============================================================
- * status_led — die beiden Konfigurations-LEDs der 24V-Platine
- * (D6 rot = IO15, D5 gruen = IO16, beide ACTIVE LOW: Anode ueber
- * Vorwiderstand an 3V3, Kathode am GPIO).
+ * status_led - the two configuration LEDs of the 24 V board
+ * (D6 red = IO15, D5 green = IO16, both ACTIVE LOW: anode via a
+ * series resistor to 3V3, cathode at the GPIO).
  *
- * Verhalten (Anforderung Bring-up Rev. 1):
- *   - Einschalten: rot + gruen leuchten 5 s (esp_timer-One-Shot),
- *     dann aus.
- *   - SSR-Ausgang geschaltet: gruen blinkt im Sekundentakt.
- *   - Sonst: gruen leuchtet DURCHGEHEND, solange die
- *     Server-Kommunikation aktiv ist (Session aufgebaut); aus ohne
- *     Session.
+ * Behaviour (bring-up requirement, rev. 1):
+ *   - Power-up: red + green lit for 5 s (esp_timer one-shot),
+ *     then off.
+ *   - SSR output switched: green blinks once per second.
+ *   - Otherwise: green is lit STEADILY while the server
+ *     communication is active (session established); off without
+ *     a session.
  *
- * Auf Boards ohne LED-Pins (hal_pins()->eLed* == GPIO_NUM_NC, d. h.
- * Devkit HW1.x) sind alle Funktionen wirkungsfreie No-Ops.
+ * Without LED pins in the pin map (hal_pins()->eLed* == GPIO_NUM_NC) all
+ * functions are no-ops.
  * ============================================================= */
 
-/* Aus hal_setup() aufgerufen. true auch auf Boards ohne LEDs. */
+/* Called from hal_setup(). true also on boards without LEDs. */
 bool status_led_init(void);
 
-/* Kommunikationsstatus setzen (main-Glue aus EVT_SESSION_READY/
- * EVT_SESSION_LOST/EVT_WLAN_DISCONNECTED). Waehrend der 5-s-Boot-
- * Anzeige wird der Zustand nur gemerkt und danach angewendet.
- * Thread-sicher (Event-Dispatch- vs. esp_timer-Task). */
+/* Set the communication state (main glue on EVT_SESSION_READY/
+ * EVT_SESSION_LOST/EVT_WLAN_DISCONNECTED). During the 5 s boot
+ * display the state is only remembered and applied afterwards.
+ * Thread-safe (event dispatch vs. esp_timer task). */
 void status_led_comm_active(bool bActive);
 
-/* SSR-/Relaiszustand setzen (aus hal_relay_set; idempotent, wird in
- * jedem Pump-Zyklus aufgerufen). Relais an -> gruen blinkt, Vorrang
- * vor dem Dauerlicht der Session-Anzeige. */
+/* Set the SSR/relay state (from hal_relay_set; idempotent, called in
+ * every pump cycle). Relay on -> green blinks, which takes priority
+ * over the steady session indication. */
 void status_led_relay_active(bool bOn);

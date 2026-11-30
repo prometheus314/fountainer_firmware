@@ -34,24 +34,24 @@ Thumbs.db
 # Local WLAN provisioning (real credentials) — never commit
 src/network/network.json
 src/network/network_json_gen.c
-# TLS-Material (aus der Testbed-PKI ../CA kopiert) — never commit
+# TLS material (copied from the testbed PKI ../CA) — never commit
 src/network/certs/
 src/network/certs_gen.c
 
-# Build-Info (jeder Build neu erzeugt, tools/gen_build_info.py)
+# Build info (regenerated on every build, tools/gen_build_info.py)
 src/main/build_info_gen.h
 src/main/build_info_static_gen.h
 
-# Serienfertigung (serienfertigung.md §26): Build-Artefakte + Factory-Daten.
-# Secrets liegen ausserhalb des Repos (../DO_NOT_COMMIT/production_secrets);
-# diese Regeln sind Defense-in-Depth.
+# Series production (series_production.md §26): build artifacts + factory data.
+# Secrets live outside the repo (../DO_NOT_COMMIT/production_secrets);
+# these rules are defense in depth.
 dist/
 production/secrets/
 *.factory.csv
 *.factory.bin
 
-# Build-Artefakte (versionierte OTA-Images aus ./build.sh)
+# Build artifacts (versioned OTA images from ./build.sh)
 binary/
 
-# Ad-hoc-Paketierung (nicht versionieren)
+# Ad-hoc packaging (do not version)
 /fountainer.tar.gz

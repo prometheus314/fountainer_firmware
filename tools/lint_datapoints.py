@@ -174,4 +174,4 @@ def run():
     print(f"dp lint: OK — {len(entries)} datapoints ({nvs} NVS, per-key ids)")
 
 
-run()   # als Modul (PlatformIO pre-Script) und als Skript gleichermassen
+run()   # same when loaded as a PlatformIO pre-script and when run as a script

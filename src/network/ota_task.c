@@ -111,7 +111,7 @@ static bool ota_verify_sha256(uint32_t ulSize, const char *pstrExpHex)
     char strHex[65];
     for (int i = 0; i < 32; ++i) snprintf(strHex + 2 * i, 3, "%02x", aucDigest[i]);
     bool bMatch = (strcasecmp(strHex, pstrExpHex) == 0);
-    logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG, "sha256 %s (ist=%.12s… soll=%.12s…)",
+    logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG, "sha256 %s (actual=%.12s… expected=%.12s…)",
             bMatch ? "OK" : "MISMATCH", strHex, pstrExpHex);
     return bMatch;
 }
@@ -233,7 +233,7 @@ static void ota_run(void *pvArg)
     } while (err == ESP_ERR_HTTPS_OTA_IN_PROGRESS);
 
     if (err != ESP_OK || !esp_https_ota_is_complete_data_received(hOta)) {
-        logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG, "Download unvollstaendig: %s",
+        logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG, "download incomplete: %s",
                 esp_err_to_name(err));
         ota_fail(pstJob, hOta, "download_failed", esp_err_to_name(err), 1, err);
         goto done;

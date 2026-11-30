@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
 #
-# Liest die serielle Konsole des Devkits nach dem Flashen der Test-Firmware
-# (env esp32s3_test) und wertet den On-Target-Selbsttest aus:
-#   - setzt das Board per DTR/RTS zurueck (USB-Serial-JTAG), damit der Boot
-#     mit dem Selbsttest sicher mitgelesen wird
-#   - druckt alle "SELFTEST"-Zeilen, bricht bei "SELFTEST PASS|FAIL" ab
-#   - Exit 0 = PASS, 1 = FAIL, 2 = Timeout/kein Selbsttest gesehen
+# Reads the board's serial console after flashing the test firmware
+# (env esp32s3_test) and evaluates the on-target self-test:
+#   - resets the board via DTR/RTS (CP2102N auto-reset circuit) so that the boot with
+#     the self-test is captured reliably
+#   - prints all "SELFTEST" lines, stops at "SELFTEST PASS|FAIL"
+#   - exit 0 = PASS, 1 = FAIL, 2 = timeout/no self-test seen
 #
-#   python3 tools/selftest_monitor.py [--port /dev/ttyACM0] [--timeout 120] [--all]
+#   python3 tools/selftest_monitor.py [--port /dev/ttyUSB0] [--timeout 120] [--all]
 import argparse
 import sys
 import time
@@ -18,9 +18,9 @@ import serial
 
 
 def reset_board(ser):
-    """Board ueber die DTR/RTS-Sequenz neu starten."""
-    # Klassische ESP32-Auto-Reset-Sequenz; der USB-Serial-JTAG des S3 wertet
-    # DTR/RTS gleichartig aus (so macht es auch esptool fuer den Hard-Reset).
+    """Restart the board via the DTR/RTS sequence."""
+    # Classic ESP32 auto-reset sequence (RTS pulses EN with DTR released;
+    # esptool does its hard reset like this too).
     ser.dtr = False
     ser.rts = True
     time.sleep(0.1)
@@ -29,19 +29,19 @@ def reset_board(ser):
 
 
 def main():
-    """Konsole mitlesen bis SELFTEST PASS/FAIL oder Timeout; liefert den Exit-Code."""
+    """Read the console until SELFTEST PASS/FAIL or timeout; returns the exit code."""
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", default="/dev/ttyACM0")
+    ap.add_argument("--port", default="/dev/ttyUSB0")
     ap.add_argument("--baud", type=int, default=115200)
     ap.add_argument("--timeout", type=float, default=120.0)
-    ap.add_argument("--all", action="store_true", help="jede Zeile ausgeben, nicht nur SELFTEST")
+    ap.add_argument("--all", action="store_true", help="print every line, not only SELFTEST")
     ap.add_argument("--no-reset", action="store_true")
     args = ap.parse_args()
 
     try:
         ser = serial.Serial(args.port, args.baud, timeout=1)
     except serial.SerialException as e:
-        print(f"selftest_monitor: Port {args.port} nicht offen: {e}", file=sys.stderr)
+        print(f"selftest_monitor: cannot open port {args.port}: {e}", file=sys.stderr)
         return 2
     with ser:
         ser.reset_input_buffer()
@@ -62,8 +62,8 @@ def main():
                 return 0
             if "SELFTEST FAIL" in line:
                 return 1
-        print(f"selftest_monitor: Timeout nach {args.timeout:.0f} s"
-              + ("" if saw_boot else " (kein Boot-Log gesehen: Reset per DTR/RTS wirkt nicht?)"),
+        print(f"selftest_monitor: timeout after {args.timeout:.0f} s"
+              + ("" if saw_boot else " (no boot log seen: DTR/RTS reset has no effect?)"),
               file=sys.stderr)
         return 2
 

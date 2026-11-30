@@ -28,8 +28,8 @@ def sign_firmware(source, target, env):
     bin_path = Path(target[0].get_abspath())
     if not KEY.exists():
         if env["PIOENV"] == "esp32s3_prod":
-            raise SystemExit(f"sign_firmware: FEHLER — Signing-Key {KEY} fehlt, Produktions-Build abgebrochen")
-        print(f"sign_firmware: WARNUNG — Signing-Key {KEY} fehlt, Image bleibt UNSIGNIERT")
+            raise SystemExit(f"sign_firmware: ERROR — signing key {KEY} missing, production build aborted")
+        print(f"sign_firmware: WARNING — signing key {KEY} missing, image stays UNSIGNED")
         return
     espsecure = Path(env.PioPlatform().get_package_dir("tool-esptoolpy")) / "espsecure.py"
     signed = bin_path.with_suffix(".signed.bin")
@@ -37,7 +37,7 @@ def sign_firmware(source, target, env):
         sys.executable, str(espsecure), "sign_data", "--version", "2",
         "--keyfile", str(KEY), "--output", str(signed), str(bin_path)])
     signed.replace(bin_path)          # in place: flash/OTA use the signed image
-    print(f"sign_firmware: {bin_path.name} signiert (RSA-3072 Secure-Boot-V2-Block)")
+    print(f"sign_firmware: {bin_path.name} signed (RSA-3072 Secure Boot V2 block)")
 
 
 env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", sign_firmware)  # noqa: F821

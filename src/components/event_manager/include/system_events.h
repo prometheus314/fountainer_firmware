@@ -42,14 +42,14 @@ typedef enum {
     EVT_NETWORK_CONFIG_RESTORED,   /* Network_Save 3; no payload               */
     EVT_POWER_MODE_CHANGED,        /* payload: uint8_t mode (0=HIGH, 1=LOW)    */
 
-    /* --- TaskManager (work package 2) --------------------------------------*/
+    /* --- TaskManager -------------------------------------------------------*/
     EVT_TASK_STARTED,              /* payload: evt_task_info_t                 */
     EVT_TASK_STOPPED,              /* payload: evt_task_info_t (reason 0)      */
     EVT_TASK_CYCLE_OVERRUN,        /* on_cycle exceeded its runtime budget     */
                                    /* payload: evt_task_info_t, reason = ms    */
     EVT_TASK_STACK_LOW,            /* payload: evt_task_info_t, reason = words */
 
-    /* --- Watchdog (work package 4) ------------------------------------------*/
+    /* --- Watchdog -----------------------------------------------------------*/
     /* All WD events carry evt_task_info_t: ucTaskId = watchdog CHANNEL id
      * (src/main/watchdog_table.h), slReason as noted. */
     EVT_WD_WARNING,                /* reserved (not published today)           */
@@ -93,6 +93,6 @@ typedef struct {
 
 /* EVT_TASK_* (task_manager.c) and EVT_WD_* (app_watchdog.c, id = channel). */
 typedef struct {
-    unsigned char ucTaskId;        /* tm_task_id_t (work package 2)            */
+    unsigned char ucTaskId;        /* tm_task_id_t                             */
     int           slReason;        /* event-specific (ms, words, count, ...)   */
 } evt_task_info_t;

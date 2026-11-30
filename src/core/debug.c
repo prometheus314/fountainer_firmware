@@ -75,7 +75,7 @@ void logging_output(log_target_t eTarget, debug_level_t eMsgLevel,
     vsnprintf(strMsg, sizeof(strMsg), pstrFmt, args);
     va_end(args);
 
-    /* Facade into the structured logging ring (work package 3): the legacy
+    /* Facade into the structured logging ring: the legacy
      * levels map LOW->INFO, MEDIUM->DEBUG, VERBOSE->TRACE; the tag travels
      * in the (truncated) text. Emit has its own fast gate + never logs. */
     {

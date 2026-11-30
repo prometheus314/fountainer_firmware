@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Recording event_manager_publish() / logging_emit() — see stub_event_log.h.
+ * Recording event_manager_publish() / logging_emit() - see stub_event_log.h.
  */
 #include <stdio.h>
 #include <string.h>

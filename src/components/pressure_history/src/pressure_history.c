@@ -13,15 +13,15 @@
  * spinlock. Producer: pump_task_cycle (1-Hz divider, src/device/pump_task.c).
  * Consumers: task_com_fill_history_batch (history_read/history_batch, cloud
  * and local maintenance session) and main_monitor_cycle (Pressure_Hist_*
- * diagnostic datapoints). See Entwurf/drucksensor_datenstruktur.md.
+ * diagnostic datapoints). See docs/design/pressure_sensor_data_structure.md.
  */
 
 /* Static sample storage (100 x 12 B) and the ring bookkeeping over it. */
 static pressure_sample_t s_astSamples[PRESSURE_HISTORY_CAPACITY];
 static pressure_ring_t   s_stRing;
 
-/* Producer (pump_task, Core 1) und Consumer (task_com/httpd-Worker) laufen
- * auf verschiedenen Cores -> kurze portMUX-Sperre wie beim Log-Ring. */
+/* Producer (pump_task, core 1) and consumer (task_com/httpd worker) run
+ * on different cores -> short portMUX lock as for the log ring. */
 static portMUX_TYPE s_xLock = portMUX_INITIALIZER_UNLOCKED;
 
 /* pressure_history_init — bind the ring to the static storage; call once early in boot.
