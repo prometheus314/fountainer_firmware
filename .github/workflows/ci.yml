@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Melowsyne Unipessoal Lda
+#
+# Host tests (gcc, no ESP-IDF, no device) and the firmware build with
+# PlatformIO. The build uses the committed provisioning example and no
+# signing key, so the image is unsigned and only proves that the tree builds.
+name: CI
+
+on:
+  push:
+    branches: [main, feature/javascript]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  host-tests:
+    name: Host tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc libcjson-dev libmbedtls-dev python3
+      - name: Host tests and tool tests
+        run: PY=python3 bash build.sh --no-fw --no-hw --no-sim
+
+  firmware:
+    name: Firmware build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('platformio.ini') }}
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Build
+        run: pio run -e esp32s3_ota
+      - name: Embedded version matches version.txt
+        run: |
+          want=$(tr -d '[:space:]' < version.txt)
+          got=$(dd if=.pio/build/esp32s3_ota/firmware.bin bs=1 skip=48 count=32 2>/dev/null | tr -d '\0')
+          echo "version.txt=$want image=$got"
+          test "$want" = "$got"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-unsigned
+          path: .pio/build/esp32s3_ota/firmware.bin
+          retention-days: 7
