@@ -140,8 +140,8 @@ nur unter `#ifdef`.
 
 - **Messrate-Voraussetzung:** heute misst `task_measure` alle 5 s — der PumpManager
   braucht 5 Hz Druck (200-ms-Zyklus, 3-s-Drop-Bestätigung). Umsetzung: Druckpfad
-  (`hal_pressure_read` + EMA/Slope) in den 200-ms-`TM_TASK_PUMP`-Zyklus; Klima (60 s)
-  und Chip-Temp bleiben im 5-s-`TM_TASK_MEASURE`. ADS1115-Single-Shot (~10 ms) und
+  (`hal_pressure_read` + EMA/Slope) in den 200-ms-`TM_TASK_PUMP`-Zyklus; die
+  Chip-Temperatur bleibt im 5-s-`TM_TASK_MEASURE`. ADS1115-Single-Shot (~10 ms) und
   I2C-Last sind unkritisch; **Power-LOW-Impact messen** (Chip-Temp-DP beobachten;
   Erwartung: vernachlässigbar, Modem-Sleep dominiert).
 - Ringbuffer für Statistik: v1 (5 Hz × 300 s ≈ 18 KB) ok — statisch, RAM-Budget passt

@@ -174,19 +174,19 @@ static void suite_repeat(void)
     logging_stats_get(&st);
     ulBase = st.ulNextSeq;
 
-    TCHECK(logging_emit(LOG_LEVEL_WARN, LOG_MOD_APP, LOG_EVT_CLIMATE_FAIL, a, 1, "sensor read failed"),
+    TCHECK(logging_emit(LOG_LEVEL_WARN, LOG_MOD_APP, LOG_EVT_NVS_SAVE_FAIL, a, 1, "sensor read failed"),
            "first occurrence is stored");
     int iStored = 0;
     for (int i = 0; i < 4; i++) {
         g_mock_time_us += 2 * 1000000LL;
-        if (logging_emit(LOG_LEVEL_WARN, LOG_MOD_APP, LOG_EVT_CLIMATE_FAIL, a, 1, "sensor read failed")) iStored++;
+        if (logging_emit(LOG_LEVEL_WARN, LOG_MOD_APP, LOG_EVT_NVS_SAVE_FAIL, a, 1, "sensor read failed")) iStored++;
     }
     TCHECK(iStored == 0, "identical records within the window are suppressed (emit returns false)");
     TCHECK(read_all(0) == 1, "only the first one is in the ring");
 
     /* Same event with other args is a different record. */
     int32_t b[1] = { 43 };
-    TCHECK(logging_emit(LOG_LEVEL_WARN, LOG_MOD_APP, LOG_EVT_CLIMATE_FAIL, b, 1, "sensor read failed"),
+    TCHECK(logging_emit(LOG_LEVEL_WARN, LOG_MOD_APP, LOG_EVT_NVS_SAVE_FAIL, b, 1, "sensor read failed"),
            "different args are not a repeat");
 
     /* Housekeeping inside the window does nothing; after it the summary appears. */

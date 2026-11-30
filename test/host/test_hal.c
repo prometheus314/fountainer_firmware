@@ -306,8 +306,8 @@ static int run_hw1(void)
 {
     strcpy(s_stFc.hw_rev, "HW1.0");
     const hal_pins_t *p = hal_pins();
-    TCHECK(p->eSsr == GPIO_NUM_5 && p->eI2cSda == GPIO_NUM_8 && p->eI2cScl == GPIO_NUM_7 && p->eDht == GPIO_NUM_4,
-           "HW1 pin map (SSR 5, I2C 8/7, DHT 4)");
+    TCHECK(p->eSsr == GPIO_NUM_5 && p->eI2cSda == GPIO_NUM_8 && p->eI2cScl == GPIO_NUM_7,
+           "HW1 pin map (SSR 5, I2C 8/7)");
     TCHECK(p->eLedRed == GPIO_NUM_NC && p->eCanTx == GPIO_NUM_NC && p->flSensorVdiv == 1.0f && !hal_can_available(),
            "HW1: no LEDs, no CAN, no divider");
     strcpy(s_stFc.hw_rev, "");
@@ -351,9 +351,10 @@ static int run_hw1(void)
     TCHECK(s_aslLevel[48] == 0 && s_aslLevel[38] == 0 && s_aslLevel[21] == 0, "RGB data pins left LOW");
     TCHECK(s_abOut[1] && s_aslLevel[1] == 1 && s_abOut[47] && s_aslLevel[47] == 1 && s_abOut[18] && s_aslLevel[18] == 1,
            "unused pins parked HIGH");
-    TCHECK(s_aslResets[4] == 0 && s_aslResets[5] == 0 && s_aslResets[7] == 0 && s_aslResets[8] == 0 &&
+    TCHECK(s_abOut[4] && s_aslLevel[4] == 1, "IO4 has no function on the devkit: parked HIGH");
+    TCHECK(s_aslResets[5] == 0 && s_aslResets[7] == 0 && s_aslResets[8] == 0 &&
            s_aslResets[19] == 0 && s_aslResets[20] == 0 && s_aslResets[0] == 0 && s_aslResets[3] == 0,
-           "functional pins (DHT, SSR, I2C, USB, strapping) are not touched");
+           "functional pins (SSR, I2C, USB, strapping) are not touched");
 
     /* pinned: a later change of the hw_rev string no longer changes the map */
     strcpy(s_stFc.hw_rev, "HW2.1");
@@ -387,10 +388,11 @@ static int run_hw2(void)
     TCHECK(s_abOut[21] && s_aslLevel[21] == 1, "CAN transceiver parked in standby (IO21 HIGH)");
     TCHECK(adc.stBusCfg.sda_io_num == GPIO_NUM_17 && adc.stBusCfg.scl_io_num == GPIO_NUM_18 && led.stCh.gpio_num == GPIO_NUM_7,
            "I2C on 17/18, SSR on IO7");
-    TCHECK(s_abOut[8] && s_aslLevel[8] == 1 && s_abOut[48] && s_aslLevel[48] == 1, "HW2 unused pins parked HIGH");
+    TCHECK(s_abOut[8] && s_aslLevel[8] == 1 && s_abOut[48] && s_aslLevel[48] == 1 && s_abOut[6] && s_aslLevel[6] == 1,
+           "HW2 unused pins parked HIGH (incl. the unrouted IO6)");
     TCHECK(s_aslResets[4] == 0 && s_aslResets[5] == 0 && s_aslResets[15] == 0 && s_aslResets[16] == 0 &&
-           s_aslResets[17] == 0 && s_aslResets[18] == 0 && s_aslResets[7] == 0 && s_aslResets[6] == 0,
-           "CAN, LED, I2C, SSR and DHT pins are not parked");
+           s_aslResets[17] == 0 && s_aslResets[18] == 0 && s_aslResets[7] == 0,
+           "CAN, LED, I2C and SSR pins are not parked");
     hal_can_standby_set(false);
     TCHECK(s_abOut[21] && s_aslLevel[21] == 0, "standby released: IO21 LOW");
     hal_can_standby_set(true);

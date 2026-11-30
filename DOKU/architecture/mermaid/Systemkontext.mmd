@@ -14,20 +14,17 @@ graph LR
     style 5 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
     6["<div style='font-weight: bold'>Drucksensor</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>0,5-4,5-V-Drucksensor am<br />ADS1115 (I2C).</div>"]
     style 6 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
-    7["<div style='font-weight: bold'>Klimasensor AM2302</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Umgebungstemperatur und<br />-feuchte (1-Wire).</div>"]
+    7["<div style='font-weight: bold'>CANopen-Master</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Optionaler CANopen-Master am<br />CAN-Bus (TWAI).</div>"]
     style 7 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
-    8["<div style='font-weight: bold'>CANopen-Master</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Optionaler CANopen-Master am<br />CAN-Bus (TWAI).</div>"]
-    style 8 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
-    9["<div style='font-weight: bold'>Fountainer-Geraet</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>ESP32-S3 mit Firmware:<br />druckgeregelte<br />Pumpensteuerung mit<br />Fernwartung.</div>"]
-    style 9 fill:#1168bd,stroke:#0b4884,color:#ffffff
+    8["<div style='font-weight: bold'>Fountainer-Geraet</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>ESP32-S3 mit Firmware:<br />druckgeregelte<br />Pumpensteuerung mit<br />Fernwartung.</div>"]
+    style 8 fill:#1168bd,stroke:#0b4884,color:#ffffff
 
     2-. "<div>Benutzt</div><div style='font-size: 70%'></div>" .->4
-    2-. "<div>Flasht, liest Konsole</div><div style='font-size: 70%'>[USB]</div>" .->9
-    9-. "<div>Verbindet sich, Telemetrie,<br />Logs, OTA</div><div style='font-size: 70%'>[WSS :8443 (mTLS + HMAC), HTTPS]</div>" .->3
-    4-. "<div>Lokale Session</div><div style='font-size: 70%'>[WSS :4443 (mTLS + HMAC)]</div>" .->9
-    9-. "<div>Schaltet</div><div style='font-size: 70%'>[SSR]</div>" .->5
-    9-. "<div>Liest</div><div style='font-size: 70%'>[I2C/ADS1115]</div>" .->6
-    9-. "<div>Liest</div><div style='font-size: 70%'>[1-Wire]</div>" .->7
-    8-. "<div>Liest/schreibt Datenpunkte</div><div style='font-size: 70%'>[CANopen (SDO/PDO)]</div>" .->9
+    2-. "<div>Flasht, liest Konsole</div><div style='font-size: 70%'>[USB]</div>" .->8
+    8-. "<div>Verbindet sich, Telemetrie,<br />Logs, OTA</div><div style='font-size: 70%'>[WSS :8443 (mTLS + HMAC), HTTPS]</div>" .->3
+    4-. "<div>Lokale Session</div><div style='font-size: 70%'>[WSS :4443 (mTLS + HMAC)]</div>" .->8
+    8-. "<div>Schaltet</div><div style='font-size: 70%'>[SSR]</div>" .->5
+    8-. "<div>Liest</div><div style='font-size: 70%'>[I2C/ADS1115]</div>" .->6
+    7-. "<div>Liest/schreibt Datenpunkte</div><div style='font-size: 70%'>[CANopen (SDO/PDO)]</div>" .->8
 
   end

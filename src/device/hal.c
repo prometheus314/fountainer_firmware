@@ -281,7 +281,7 @@ static esp_err_t tsens_init(void)
 
 /* --- On-board WS2812 RGB LED: force OFF at boot ------------------------------
  * The DevKitC-1 carries an addressable RGB LED (GPIO48 on v1.0 boards, GPIO38
- * on v1.1). A one-time DHT wiring scan (v4.27.3-.5) latched garbage into it
+ * on v1.1). Stray pulses on its data pin can latch garbage into it
  * (solid white) and a WS2812 HOLDS its last frame as long as it is powered —
  * chip resets do not clear it. We do not use the LED, so blank both candidate
  * pins with an explicit all-zero frame at every boot. */
@@ -366,16 +366,13 @@ static void rgb_led_blank(gpio_num_t ePin)
  * fountainer_hw_24v PCB; everything else (incl. missing factory partition)
  * keeps the DevKitC testbed wiring — bit-identical legacy behaviour. */
 static const hal_pins_t s_stPinsHw1 = {
-    .eDht = GPIO_NUM_4,  .eI2cSda = GPIO_NUM_8,  .eI2cScl = GPIO_NUM_7,
+    .eI2cSda = GPIO_NUM_8, .eI2cScl = GPIO_NUM_7,
     .eSsr = GPIO_NUM_5,  .eLedRed = GPIO_NUM_NC, .eLedGreen = GPIO_NUM_NC,
     .flSensorVdiv = 1.0f,
     .eCanTx = GPIO_NUM_NC, .eCanRx = GPIO_NUM_NC, .eCanStby = GPIO_NUM_NC,
 };
 static const hal_pins_t s_stPinsHw2 = {
-    /* IO6 is not routed on the 24V PCB — safe dummy for the (absent) DHT:
-     * the driver toggles a dead pin, reads time out, task_measure treats it
-     * as "sensor missing" exactly like an unplugged sensor on the devkit. */
-    .eDht = GPIO_NUM_6,  .eI2cSda = GPIO_NUM_17, .eI2cScl = GPIO_NUM_18,
+    .eI2cSda = GPIO_NUM_17, .eI2cScl = GPIO_NUM_18,
     .eSsr = GPIO_NUM_7,  .eLedRed = GPIO_NUM_15, .eLedGreen = GPIO_NUM_16,
     /* Eingangsteiler R17/R20 = 10k/15k -> 15/(10+15) (Bring-up 2026-09-20,
      * FERTIGUNG_README Nachtrag): ohne Korrektur ~40 % zu wenig Druck. */
@@ -393,7 +390,7 @@ static const hal_pins_t s_stPinsHw2 = {
  * macros HAL_*_GPIO / HAL_VDIV_RATIO use it in the pump cycle and in timer
  * callbacks. Safe before factory_config_init (resolves to HW1 then).
  * Called by: HAL_*_GPIO macros, hal_board_is_hw2, canopen_task.c (driver_start,
- *            canopen_init log), status_led.c, onewire via HAL_DHT_GPIO
+ *            canopen_init log), status_led.c
  * Calls: factory_config_get
  */
 static const hal_pins_t *s_pstPins;    /* pinned by hal_setup */
@@ -422,12 +419,12 @@ static bool hal_board_is_hw2(void)
  * them dark. 43/44 are UART0 and since the console moved there (CP2102N on
  * the 24V PCB has no other channel) they are NEVER parked any more — on the
  * devkit that merely lights the CH343 activity LEDs with console traffic.
- * NOT in the devkit list: 4 DHT, 5 SSR, 7/8 I2C, 19/20 USB-JTAG, 26..37
+ * NOT in the devkit list: 5 SSR, 7/8 I2C, 19/20 USB-JTAG, 26..37
  * flash/PSRAM, 0/3/45/46 strapping (left at reset defaults — the boot ROM
  * must be free to sample them), 21/38/48 WS2812 RGB candidates depending on
  * board revision (blanked + idle LOW, see rgb_led_blank).
  * NOT in the HW2 list: 4/5 CAN RX/TX (transceiver push-pull drives RX —
- * never drive against it), 6 DHT dummy, 7 SSR, 15/16 LEDs, 17/18 I2C,
+ * never drive against it), 7 SSR, 15/16 LEDs, 17/18 I2C,
  * 21 CAN standby (driven high separately), 35..37 octal-PSRAM (N16R8!),
  * 39..42 JTAG header J4, 43/44 UART0 console via CP2102N. */
 /* unused_pins_park_high — drive every functionless GPIO of this board HIGH.
@@ -440,13 +437,15 @@ static bool hal_board_is_hw2(void)
 static void unused_pins_park_high(void)
 {
     static const gpio_num_t aeUnusedHw1[] = {
-        GPIO_NUM_1,  GPIO_NUM_2,  GPIO_NUM_6,  GPIO_NUM_9,  GPIO_NUM_10,
+        GPIO_NUM_1,  GPIO_NUM_2,  GPIO_NUM_4,  GPIO_NUM_6,  GPIO_NUM_9,
+        GPIO_NUM_10,
         GPIO_NUM_11, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14, GPIO_NUM_15,
         GPIO_NUM_16, GPIO_NUM_17, GPIO_NUM_18, GPIO_NUM_39, GPIO_NUM_40,
         GPIO_NUM_41, GPIO_NUM_42, GPIO_NUM_47,
     };
     static const gpio_num_t aeUnusedHw2[] = {
-        GPIO_NUM_1,  GPIO_NUM_2,  GPIO_NUM_8,  GPIO_NUM_9,  GPIO_NUM_10,
+        GPIO_NUM_1,  GPIO_NUM_2,  GPIO_NUM_6,  GPIO_NUM_8,  GPIO_NUM_9,
+        GPIO_NUM_10,
         GPIO_NUM_11, GPIO_NUM_12, GPIO_NUM_13, GPIO_NUM_14, GPIO_NUM_19,
         GPIO_NUM_20, GPIO_NUM_38, GPIO_NUM_47, GPIO_NUM_48,
     };

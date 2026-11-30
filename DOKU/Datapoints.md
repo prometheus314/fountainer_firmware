@@ -128,13 +128,6 @@ persisted points (their NVS key is `d<id>`; ids are never reused).
 | `Net_Offline_Seconds` | U32 (s) | Cumulative time without a session. |
 | `Net_Last_Offline_S` | U32 (s) | Duration of the most recent offline period. |
 
-### Ambient climate (RO, VOLATILE — AM2302 on GPIO 4, 60 s interval)
-
-| Datapoint | Type | Purpose |
-|---|---|---|
-| `Ambient_Temperature` | F32 (°C, deadband 0.2) | Air temperature at the installation site. |
-| `Ambient_Humidity` | F32 (%rH, deadband 1.0) | Relative humidity at the installation site. |
-
 ### Fountain measurement & status (RO, VOLATILE — written by the pump module)
 
 | Datapoint | Type | Purpose |

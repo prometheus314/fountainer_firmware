@@ -19,7 +19,6 @@
 /* device */
 #include "hal.h"
 #include "status_led.h"
-#include "onewire_am2302.h"
 #include "pump_task.h"
 #include "command.h"
 #include "selftest.h"
@@ -498,7 +497,7 @@ static void wlan_credentials_resolve(const char **ppstrSsid, const char **ppstrP
  * Order: logging ring + pressure history + wd_init -> debug -> data_store ->
  * factory_config -> dp_init (NVS) -> event manager -> logging bridges + flash
  * tier -> watchdog boot diagnosis -> network defaults + trial check -> reset
- * reason / EVT_SYSTEM_BOOT -> hal + DHT -> pump_task + command -> CANopen ->
+ * reason / EVT_SYSTEM_BOOT -> hal -> pump_task + command -> CANopen ->
  * wlan_com + link_quality -> LED/link event subscriptions -> core hooks ->
  * WLAN connect (non-fatal) -> SNTP -> power_mgmt -> task_manager + task table
  * -> task_com -> local_server -> tm_start_all -> watchdog channels + hooks ->
@@ -612,7 +611,6 @@ static bool main_init(void)
     }
 
     INIT_STEP(hal_setup());
-    INIT_STEP(am2302_init(HAL_DHT_GPIO));
 
     /* Domain logic: the pure pump manager + its I/O binding (config from
      * the Fon_* datapoints incl. the runtime-changeable sensor curve). */

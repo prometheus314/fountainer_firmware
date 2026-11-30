@@ -35,15 +35,13 @@ flowchart TB
     subgraph HW["Hardware"]
         PS["Drucksensor 0,5-4,5 V<br/>(ADS1115, I2C)"]
         SSR["SSR / Pumpe 1 kW<br/>(LEDC-PWM)"]
-        DHT1["AM2302 Klima (GPIO4)"]
     end
 
     subgraph DEVICE["src/device — Gerätelogik"]
         HAL["hal<br/>ADC-Burst, Relais,<br/>Chip-Temperatur"]
-        AM["onewire_am2302<br/>Bit-Banging-Treiber,<br/>Diagnose-Telemetrie"]
         PM["pump_manager<br/>PURE Statemachine<br/>(hosttestbar, 32 Tests)"]
         PT["pump_task<br/>200-ms-Regelzyklus,<br/>Sensor-Debounce"]
-        TM["task_measure<br/>Klima- & Chipsensorik"]
+        TM["task_measure<br/>Chip-Temperatur"]
         CMD["command<br/>RPC-Dispatcher"]
     end
 
@@ -71,7 +69,7 @@ flowchart TB
     end
 
     PS --> HAL --> PT
-    DHT1 --> AM --> TM
+    HAL --> TM
     PT --> PM --> PT
     PT --> SSR
     PT & TM --> DP
@@ -351,8 +349,6 @@ siehe [Zertifikate.md](Zertifikate.md).
 - **MCU:** ESP32-S3 (Dual-Core Xtensa LX7, 16 MB Flash), ESP-IDF 5.5, PlatformIO
 - **Messkette:** ADS1115 (16 Bit, 4-fach-Burst mit Trimmed Mean gegen Ausreißer),
   konfigurierbare Sensorkurve (Range/Scale/Offset zur Laufzeit)
-- **Klimasensorik:** AM2302, pin-parametrisierter Treiber (mehrsensorfähig) mit
-  Verdrahtungs-Ferndiagnose (Handshake-Phase, Leitungs-Ruhepegel, Roh-Frames)
 - **Regelzyklus:** 200 ms, EMA-Druckfilter, Sprungfilter, 3× Sensor-Debounce
 - **Server:** Python asyncio; Geräte-WSS (8443, mTLS), Firmware-HTTPS (8080),
   Admin-Web-UI (8010) mit live generierter Datenpunkt-Ansicht

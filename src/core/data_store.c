@@ -11,8 +11,8 @@
  *
  * Historical predecessor of the datapoints component (dp_list.def /
  * DP_REF). Today it only mirrors a handful of measurements
- * (DATA_PRESSURE from pump_task, DATA_TEMPERATURE/_HUMIDITY/
- * _ESP_INTERNAL_TEMP from task_measure) for measure_debug_dump().
+ * (DATA_PRESSURE from pump_task, DATA_ESP_INTERNAL_TEMP from
+ * task_measure) for measure_debug_dump().
  * The observer table, the u32 API and the logging config key were
  * removed on 10.11.2026 (no callers anywhere in src/ or test/).
  *
@@ -33,8 +33,6 @@ typedef struct {
 
 /* Default scaling per key (0.1 => stored in tenths, etc.). */
 static const float k_aflScale[DATA_KEY_COUNT] = {
-    [DATA_TEMPERATURE]       = 0.1f,
-    [DATA_HUMIDITY]          = 0.1f,
     [DATA_PRESSURE]          = 0.001f,  /* stored in milli-bar */
     [DATA_ESP_INTERNAL_TEMP] = 0.1f,
 };
@@ -69,7 +67,7 @@ bool data_store_init(void)
  * without the mutex (it is constant after init, so this is safe). No log line
  * per call — the callers run at 5 Hz / in the pump cycle.
  * Called by: pump_task_cycle (DATA_PRESSURE), measure_task_cycle
- *            (DATA_ESP_INTERNAL_TEMP, DATA_TEMPERATURE, DATA_HUMIDITY)
+ *            (DATA_ESP_INTERNAL_TEMP)
  * Related: DATA_FLOAT_TO_RAW, data_store_float_get
  */
 bool data_store_float_set(data_key_t eKey, float flValue)

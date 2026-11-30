@@ -78,10 +78,6 @@ DP(   Net_Send_Fail_Count,       U32, RO, VOLATILE,   0, 0,       NAN,    NAN,  
 DP(   Net_Offline_Seconds,       U32, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )   /*@ unit=s @*/
 DP(   Net_Last_Offline_S,        U32, RO, VOLATILE,   0, 0,       NAN,    NAN,    0     )   /*@ unit=s @*/
 
-/* --- Ambient climate (AM2302 on GPIO4, read at the climate interval) --------- */
-DP(   Ambient_Temperature,       F32, RO, VOLATILE,   0, 0,       NAN,    NAN,    0.2f  )   /*@ unit=°C dec=1 @*/
-DP(   Ambient_Humidity,          F32, RO, VOLATILE,   0, 0,       NAN,    NAN,    1.0f  )   /*@ unit=%rH dec=1 @*/
-
 /* --- Fountain measurement & status (written by the pump module) -------------- */
 DP(   Fon_Current_Pressure,      F32, RO, VOLATILE,   0, 0,       NAN,    NAN,    0.05f )   /*@ unit=bar dec=2 @*/
 /* Raw sensor voltage: < 500 mV (= 0 PSI point) indicates a broken wire/sensor. */

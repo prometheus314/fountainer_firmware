@@ -46,8 +46,7 @@ esp_err_t <task>_stop (tm_task_ctx_t *ctx);   /* beim kooperativen Stopp        
 - `reboot`-Task (`core/system`) — trivialer One-Shot.
 
 Umbauaufwand ist klein: beide Bestands-Schleifen sind bereits sauber zyklisch;
-`task_measure_run`-Rumpf wird zu `measure_cycle()`, die Klima-Unterperiode (60 s)
-bleibt interne Zählerlogik im Callback.
+`task_measure_run`-Rumpf wird zu `measure_cycle()`.
 
 ## Ablageort
 

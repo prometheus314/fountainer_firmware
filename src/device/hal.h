@@ -11,7 +11,6 @@
  * Encapsulates direct hardware access: SSR/relay (pump) via LEDC PWM,
  * pressure sensor (0-5V) via external ADS1115 ADC on the I2C bus and the
  * internal temperature sensor of the S3.
- * (AM2302/DHT22 has its own module: onewire_am2302, uses HAL_DHT_GPIO.)
  *
  * Convention: all functions return bool (true = ok, false = error).
  * ============================================================= */
@@ -23,8 +22,6 @@
  *   HW2.x  fountainer_hw_24v PCB Rev. 1 (status LEDs, CAN, CP2102N on UART0)
  * Devices without factory partition resolve to HW1.0 (legacy identity). */
 typedef struct {
-    gpio_num_t eDht;        /* AM2302/DHT22 data (HW2.x: n/c dummy pin — no
-                             * DHT on that board; reads fail gracefully)     */
     gpio_num_t eI2cSda;     /* I2C -> ADS1115                                */
     gpio_num_t eI2cScl;
     gpio_num_t eSsr;        /* Solid-State-Relay (pump), LEDC-PWM            */
@@ -46,7 +43,6 @@ const hal_pins_t *hal_pins(void);
 
 /* Call-site compatibility: the historical single-pin macros now read the
  * runtime map. */
-#define HAL_DHT_GPIO            (hal_pins()->eDht)
 #define HAL_I2C_SDA_GPIO        (hal_pins()->eI2cSda)
 #define HAL_I2C_SCL_GPIO        (hal_pins()->eI2cScl)
 #define HAL_SSR_GPIO            (hal_pins()->eSsr)
