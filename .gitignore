@@ -65,3 +65,6 @@ binary/
 *.p12
 *.pfx
 *.csr
+
+# Device list with real bearer tokens (template: production/devices.example.json)
+/production/devices.json
