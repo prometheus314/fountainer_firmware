@@ -46,9 +46,9 @@ typedef enum {
     FP_MSG_LOG_READ_PREV,
     FP_MSG_LOG_ACK_PREV,
     FP_MSG_LOG_ACK_RESULT,
-    /* Druck-Historie (drucksensor_datenstruktur.md): Server liest den
-     * 1-Hz-Sample-Ring nach (Grafik-Backfill); Antwort via in_reply_to.
-     * Wire-Werte 22/23 — muessen mit fountain_proto/_messages.py matchen. */
+    /* Pressure history (pressure_sensor_data_structure.md): the server reads back
+     * the 1-Hz sample ring (chart backfill); reply via in_reply_to.
+     * Wire values 22/23 - must match fountain_proto/_messages.py. */
     FP_MSG_HISTORY_READ,
     FP_MSG_HISTORY_BATCH,
     FP_MSG_COUNT

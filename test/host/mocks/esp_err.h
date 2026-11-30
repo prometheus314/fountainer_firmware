@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock: esp_err_t + NVS-Fehlercodes. */
+ * Host-test mock: esp_err_t + NVS error codes. */
 #pragma once
 
 typedef int esp_err_t;

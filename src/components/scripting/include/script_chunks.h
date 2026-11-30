@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
  * script_chunks — pure chunk assembler for the script_put / script_get
- * protocol transfer (DOKU/Scripting.md §10). A script (<= SCRIPT_MAX_BYTES)
+ * protocol transfer (docs/Scripting.md §10). A script (<= SCRIPT_MAX_BYTES)
  * travels as `total` Base64 chunks of SCRIPT_CHUNK_RAW bytes each, so one
  * signed `command` message stays below the cloud WS buffer (1 kB) and the
  * local frame (2 kB). No ESP-IDF, no JSON here: the protocol glue lives in

@@ -212,8 +212,8 @@ static bool dp_value_from_json(const dp_desc_t *d, const cJSON *v,
             if (!cJSON_IsString(v)) { *err = "type_mismatch"; return false; }
             { char *end = NULL;
               uint64_t x = strtoull(v->valuestring, &end, 0);
-              /* Keine Ziffern konsumiert oder Muell dahinter -> Ablehnung
-               * statt still "0" zu schreiben ("hallo" -> Fehler). */
+              /* No digits consumed or trailing garbage -> reject instead
+               * of silently writing "0" ("hello" -> error). */
               if (end == v->valuestring || (end && *end != '\0')) {
                   *err = "type_mismatch"; return false;
               }
@@ -221,9 +221,9 @@ static bool dp_value_from_json(const dp_desc_t *d, const cJSON *v,
             return true;
         case DP_STR:
             if (!cJSON_IsString(v)) { *err = "type_mismatch"; return false; }
-            /* Zu lange Strings ABLEHNEN, nicht still auf DP_STR_MAX-1 kuerzen
-             * (sonst quittiert das Geraet "applied" fuer einen abgeschnittenen
-             * Wert). */
+            /* REJECT over-long strings, do not silently cut to DP_STR_MAX-1
+             * (the device would acknowledge "applied" for a truncated
+             * value). */
             if (strlen(v->valuestring) >= DP_STR_MAX) { *err = "too_long"; return false; }
             strncpy((char *)dst, v->valuestring, DP_STR_MAX - 1);
             ((char *)dst)[DP_STR_MAX - 1] = '\0';
@@ -305,13 +305,13 @@ bool dp_write_batch(const cJSON *dp_in, cJSON *errors_out, bool *pbPersisted)
     bool ok = true;
     const cJSON *item;
 
-    /* GESAMTE Transaktion unter EINEM Lock-Halt: Snapshot -> Validierung ->
-     * Cross-Field-Constraints -> Commit. Wuerde der Mutex zwischen Snapshot
-     * und Commit freigegeben (frueherer Zustand), koennten zwei gleichzeitige
-     * Schreiber (Cloud + lokal, oder zwei lokale Sessions) jeweils gegen einen
-     * veralteten Snapshot validieren und die Constraints GEMEINSAM verletzen,
-     * obwohl jeder Batch einzeln gueltig ist (TOCTOU). Unter dem Lock laeuft
-     * nur CPU-Arbeit (cJSON/strcmp/memcpy) — KEIN NVS, KEIN HAL. */
+    /* The WHOLE transaction under ONE lock hold: snapshot -> validation ->
+     * cross-field constraints -> commit. If the mutex were released between
+     * snapshot and commit (the earlier design), two concurrent writers
+     * (cloud + local, or two local sessions) could each validate against a
+     * stale snapshot and violate the constraints TOGETHER although each
+     * batch is valid on its own (TOCTOU). Only CPU work runs under the lock
+     * (cJSON/strcmp/memcpy) - NO NVS, NO HAL. */
     dp_lock(portMAX_DELAY);
     memcpy(&tmp, &g_dp_store.img, sizeof tmp);
 
@@ -348,8 +348,8 @@ bool dp_write_batch(const cJSON *dp_in, cJSON *errors_out, bool *pbPersisted)
     }
     dp_unlock();
 
-    /* NVS-Commit erst NACH dem Unlock (Page-Erase kann >100 ms dauern und darf
-     * den 200-ms-Pumpen-Regelkreis nicht ueber den dp-Lock blockieren). */
+    /* NVS commit only AFTER the unlock (a page erase can take >100 ms and
+     * must not block the 200 ms pump control loop via the dp lock). */
     if (dp_config_save() != ESP_OK) {
         ESP_LOGW(TAG, "config applied in RAM but NVS save failed");
         if (pbPersisted) *pbPersisted = false;
@@ -390,9 +390,9 @@ int dp_report_full(cJSON *dp_out)
 
 /* dp_report_full_noreset — same VOLATILE snapshot as dp_report_full, but s_last is left alone.
  *
- * Voll-Snapshot OHNE Baseline-Reset: fuer ZUSAETZLICHE Konsumenten (lokale
- * Wartungs-Sessions, firmware_server.md) — die On-Change-Deltas der Cloud-
- * Session duerfen durch lokales Polling nicht "gestohlen" werden.
+ * Full snapshot WITHOUT baseline reset: for ADDITIONAL consumers (local
+ * maintenance sessions, firmware_server.md) - local polling must not
+ * "steal" the on-change deltas of the cloud session.
  * Called by: local_protocol.c (local maintenance session snapshot)
  * Calls: dp_lock/dp_unlock, dp_value_to_json
  * Related: dp_report_full
@@ -724,8 +724,8 @@ void dp_refresh(void)
 {
     DP_REF(System_Memory_Free)        = (uint32_t)esp_get_free_heap_size();
     DP_REF(System_Min_Memory_Free)    = (uint32_t)esp_get_minimum_free_heap_size();
-    /* Groesster zusammenhaengender Block — Fragmentierungs-/Leak-Metrik fuer
-     * Stress-Beobachtung (per dp_read live auslesbar). */
+    /* Largest contiguous block - fragmentation/leak metric for stress
+     * observation (readable live via dp_read). */
     DP_REF(System_Largest_Free_Block) =
         (uint32_t)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
     /* TODO: wire these to your board/SDK sources (left as placeholders):

@@ -67,8 +67,7 @@ typedef struct {
     BaseType_t core_id;            /* 0 / 1 / tskNO_AFFINITY                 */
     bool twdt_subscribe;           /* register task with the ESP-IDF TWDT.
                                       Leave false until the TWDT timeout is
-                                      raised above the longest period
-                                      (work package 4)!                      */
+                                      raised above the longest period!       */
 } tm_periodic_task_def_t;
 
 /* Lifecycle: init once -> register each id -> start(_all); stop is cooperative

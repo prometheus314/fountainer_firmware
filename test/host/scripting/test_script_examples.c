@@ -36,7 +36,7 @@ static void run_example(const char *path)
 {
     size_t len = 0;
     char *src = read_file(path, &len);
-    TCHECK(src != NULL, "%s lesbar", path);
+    TCHECK(src != NULL, "%s readable", path);
     if (!src) return;
     TCHECK(len > 0 && len <= SCRIPT_MAX_BYTES, "%s: %zu B <= %u", path, len, SCRIPT_MAX_BYTES);
 
@@ -48,13 +48,13 @@ static void run_example(const char *path)
     TCHECK(script_arena_reset() && script_engine_create(g_err, sizeof g_err), "%s: engine (%s)", path, g_err);
     TCHECK(script_engine_load(src, len, g_err, sizeof g_err), "%s: load: %s", path, g_err);
 
-    /* Profil: 3 Pumpenlaeufe (60 s, 200 s, 1000 s Relais an), Druck steigt
-     * bei laufender Pumpe, faellt sonst; dazwischen ein Lauf ohne Druckanstieg. */
+    /* Profile: 3 pump runs (60 s, 200 s, 1000 s relay on), pressure rises
+     * while the pump runs, falls otherwise; in between a run with no pressure rise. */
     int logs0 = g_log_emit_calls, fails = 0;
     float p = 2.0f;
     for (int t = 0; t < 1500 && fails == 0; t++) {
         bool on = (t >= 10 && t < 70) || (t >= 100 && t < 300) || (t >= 320 && t < 350) || (t >= 400 && t < 1400);
-        bool stuck = (t >= 320 && t < 350);              /* Trockenlauf-Profil */
+        bool stuck = (t >= 320 && t < 350);              /* dry-run profile */
         if (on && !stuck) p += 0.01f; else if (!on) p -= 0.004f;
         if (p < 1.5f) p = 1.5f;
         if (p > 3.6f) p = 3.6f;
@@ -66,8 +66,8 @@ static void run_example(const char *path)
         }
     }
     size_t fr = 0, minfr = 0; script_arena_info(&fr, &minfr, NULL);
-    TCHECK(fails == 0, "%s: 1500 Ticks fehlerfrei", path);
-    TCHECK(minfr > 4096, "%s: Arena-Reserve min %zu B", path, minfr);
+    TCHECK(fails == 0, "%s: 1500 ticks without error", path);
+    TCHECK(minfr > 4096, "%s: arena reserve min %zu B", path, minfr);
     printf("   %-40s %4zu B  logs %3d  arena used %5zu B (peak %5zu B)\n",
            strrchr(path, '/') ? strrchr(path, '/') + 1 : path, len, g_log_emit_calls - logs0,
            SCRIPTING_ARENA_BYTES - fr, SCRIPTING_ARENA_BYTES - minfr);
@@ -77,7 +77,7 @@ static void run_example(const char *path)
 
 int main(int argc, char **argv)
 {
-    TCHECK(argc > 1, "mindestens ein Beispielscript uebergeben");
+    TCHECK(argc > 1, "at least one example script passed");
     for (int i = 1; i < argc; i++) run_example(argv[i]);
     return tcheck_summary("test_script_examples");
 }

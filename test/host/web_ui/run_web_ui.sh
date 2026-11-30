@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
 #
-# Host-Tests der Komponente web_ui (src/components/web_ui) — gcc, ohne ESP-IDF.
-#   test_web_auth   Base64, Basic-Auth-Pruefung, Lockout-Automat (web_auth.c ist pur)
-# Der httpd-Teil (web_server.c) wird auf dem Target per Selbsttest/curl geprueft.
+# Host tests of the web_ui component (src/components/web_ui) - gcc, no ESP-IDF.
+#   test_web_auth   Base64, Basic auth check, lockout state machine (web_auth.c is pure)
+# The httpd part (web_server.c) is tested on the target via self-test/curl.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ESP="$(cd "$HERE/../../.." && pwd)"

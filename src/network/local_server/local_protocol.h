@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * local_protocol — Fountain-Verarbeitung der lokalen Sessions (AP5).
- * Vom local_server-Worker aufgerufen; direkte Referenz (KEINE weak-Symbole:
- * in statischen Archiven wuerde das Objekt sonst nie gelinkt).
+ * local_protocol — Fountain processing for the local sessions.
+ * Called by the local_server worker; direct reference (NO weak symbols:
+ * in static archives the object would otherwise never be linked).
  */
 #pragma once
 

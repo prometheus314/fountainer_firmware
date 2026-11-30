@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-test mock: default event loop — handlers are captured, the test
+ * Host-test mock: default event loop - handlers are captured, the test
  * delivers WIFI_EVENT / IP_EVENT itself (mock_net.h). */
 #pragma once
 #include <stdint.h>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock: NVS-Flash-Init als No-op. */
+ * Host-test mock: NVS flash init as a no-op. */
 #pragma once
 #include "esp_err.h"
 

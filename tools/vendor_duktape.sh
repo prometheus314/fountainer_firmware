@@ -2,43 +2,43 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
 #
-# Duktape-Vendoring (DOKU/Scripting.md §7): erzeugt aus dem Original-Tarball
-# duktape-2.7.0.tar.xz (https://duktape.org/, MIT) die amalgamierten Quellen
-# src/components/scripting/duktape/{duktape.c,duktape.h,duk_config.h} mit dem
-# Fountainer-Profil:
-#   - config/examples/low_memory.yaml  (keine Tracebacks, kein ES6+, kein
-#     Buffer/JX/JC, kleine Stringtabelle, Lightfunc-Builtins; VERBOSE_ERRORS
-#     wieder an, dazu AUGMENT_ERROR_CREATE + PC2LINE + FUNC_FILENAME: Fehlertexte mit
-#     Zeilennummer fuer die Textarea; kostet wenige Bytes je Funktion)
-#   - config/examples/rom_builtins.yaml (Builtins im Flash, beschreibbares
-#     globales Objekt per ROM_GLOBAL_INHERIT -> wenig RAM je Heap)
-#   - Interrupt-Zaehler + Exec-Timeout-Hook und Fatal-Handler aus
-#     script_engine.c (Fixup-Zeilen am Ende von duk_config.h)
-#   - reduzierte C-Rekursionslimits (Task-Stack 12 kB: 60 Ebenen Verschachtelung)
-#   - abgeschaltet (10.11.2026, kein Script/keine API braucht sie): RegExp
-#     (Literale und RegExp-Argumente von replace/split/match), Duktape-Objekt
-#     (fin/gc/act), Abschnitt B (escape/substr) und die Default-
-#     Allokatoren (script_engine.c bringt eigene). JSON bleibt (log von Objekten);
-#     Finalizer bleiben: ohne DUK_USE_FINALIZER_SUPPORT baut 2.7.0 nicht (duk_push_heapptr).
-# Nur bei einem Duktape-Update erneut ausfuehren; das Ergebnis ist eingecheckt.
-# Voraussetzung: docker (Python-2-Container, siehe unten).
+# Duktape vendoring (docs/Scripting.md §7): generates, from the original tarball
+# duktape-2.7.0.tar.xz (https://duktape.org/, MIT), the amalgamated sources
+# src/components/scripting/duktape/{duktape.c,duktape.h,duk_config.h} with the
+# Fountainer profile:
+#   - config/examples/low_memory.yaml  (no tracebacks, no ES6+, no
+#     Buffer/JX/JC, small string table, lightfunc builtins; VERBOSE_ERRORS
+#     back on, plus AUGMENT_ERROR_CREATE + PC2LINE + FUNC_FILENAME: error texts
+#     with line number for the textarea; costs a few bytes per function)
+#   - config/examples/rom_builtins.yaml (builtins in flash, writable global
+#     object via ROM_GLOBAL_INHERIT -> little RAM per heap)
+#   - interrupt counter + exec timeout hook and fatal handler from
+#     script_engine.c (fixup lines at the end of duk_config.h)
+#   - reduced C recursion limits (task stack 12 kB: 60 nesting levels)
+#   - disabled (no script/no API needs them): RegExp (literals and RegExp
+#     arguments of replace/split/match), the Duktape object (fin/gc/act),
+#     Section B (escape/substr) and the default allocators (script_engine.c
+#     brings its own). JSON stays (logging of objects); finalizers stay:
+#     without DUK_USE_FINALIZER_SUPPORT 2.7.0 does not build (duk_push_heapptr).
+# Re-run only for a Duktape update; the result is checked in.
+# Prerequisite: docker (Python 2 container, see below).
 #
-#   tools/vendor_duktape.sh <pfad/zu/duktape-2.7.0.tar.xz>
+#   tools/vendor_duktape.sh <path/to/duktape-2.7.0.tar.xz>
 set -euo pipefail
-TARBALL="${1:?Tarball duktape-2.7.0.tar.xz angeben}"
+TARBALL="${1:?specify the tarball duktape-2.7.0.tar.xz}"
 EXPECT_SHA="90f8d2fa8b5567c6899830ddef2c03f3c27960b11aca222fa17aa7ac613c2890"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 DST="$HERE/src/components/scripting/duktape"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-echo "$EXPECT_SHA  $TARBALL" | sha256sum -c - >/dev/null || { echo "FEHLER: SHA-256 des Tarballs stimmt nicht"; exit 1; }
+echo "$EXPECT_SHA  $TARBALL" | sha256sum -c - >/dev/null || { echo "ERROR: SHA-256 of the tarball does not match"; exit 1; }
 tar -xJf "$TARBALL" -C "$WORK"
 SRC="$WORK/duktape-2.7.0"
 
-# Die Duktape-2.7.0-Werkzeuge sind Python-2-Skripte (bytes/str-Mischung);
-# lokal gibt es nur Python 3 -> Lauf im Container python:2.7-slim (+PyYAML).
-# Genutzt wird ausschliesslich der Original-Tarball (SHA-256 oben geprueft).
+# The Duktape 2.7.0 tools are Python 2 scripts (bytes/str mix); locally
+# there is only Python 3 -> run in the container python:2.7-slim (+PyYAML).
+# Only the original tarball is used (SHA-256 checked above).
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "$WORK:/w" -w /w python:2.7-slim sh -c '
     pip install --quiet --user "pyyaml==5.4.1" >/dev/null 2>&1 &&

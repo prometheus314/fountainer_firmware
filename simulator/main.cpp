@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 //
-// pressure_sim — Einstieg: CLI parsen, Simulator initialisieren, Framework
-// starten, Szenario fahren, bis SIGINT/SIGTERM oder --duration.
+// pressure_sim — entry point: parse the CLI, initialise the simulator, start
+// the framework, run the scenario until SIGINT/SIGTERM or --duration.
 #include <csignal>
 #include <iostream>
 
@@ -10,11 +10,11 @@
 
 namespace {
 fountainer::sim::PressureSimulator* g_sim = nullptr;
-// SIGINT/SIGTERM: nur das Stop-Flag setzen, aufgeraeumt wird in main().
+// SIGINT/SIGTERM: only set the stop flag, cleanup happens in main().
 void on_signal(int) { if (g_sim) g_sim->stop(); }
 }  // namespace
 
-// Exit-Code: 0 ok, 1 Initialisierung fehlgeschlagen, 2 Fehler in der Kommandozeile.
+// Exit code: 0 ok, 1 initialisation failed, 2 command line error.
 int main(int argc, char** argv)
 {
     using namespace fountainer::sim;
@@ -28,7 +28,7 @@ int main(int argc, char** argv)
         return 0;
     }
     if (parsed.options.list) {
-        std::cout << "Szenarien:\n" << scenario_table();
+        std::cout << "Scenarios:\n" << scenario_table();
         return 0;
     }
 

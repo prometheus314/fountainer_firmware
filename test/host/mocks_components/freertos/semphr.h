@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
  * Host mock: mutexes and binary semaphores as a token counter (0/1). A take
- * never blocks: without a token it returns pdFALSE and is counted — taking
+ * never blocks: without a token it returns pdFALSE and is counted - taking
  * a held mutex with portMAX_DELAY would hang the target, so it is counted
  * separately as a deadlock (tests assert that the counter stays 0).
  */

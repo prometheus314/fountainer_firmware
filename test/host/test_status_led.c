@@ -75,7 +75,7 @@ void logging_output(log_target_t t, debug_level_t l, const char *tag, const char
 
 int main(void)
 {
-    /* ---- board without LEDs (devkit): everything is a no-op ------------- */
+    /* ---- pin map without LEDs: everything is a no-op -------------------- */
     TCHECK(status_led_init() && s_slTimers == 0, "no LED pins: init ok, no timers");
     status_led_comm_active(true);
     status_led_relay_active(true);

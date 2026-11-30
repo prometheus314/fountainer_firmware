@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 //
-// Szenario-Registry des Drucksimulators: jedes Szenario ist eine
-// Parametrierung des Modells plus die erwartete Firmware-Reaktion.
+// Scenario registry of the pressure simulator: each scenario is a
+// parameter set of the model plus the expected firmware reaction.
 #pragma once
 
 #include <optional>
@@ -16,17 +16,17 @@ namespace fountainer::sim {
 
 struct Scenario {
     std::string name;
-    std::string title;         // Kurzbeschreibung (Szenario-Name)
-    std::string behaviour;     // was der Simulator tut
-    std::string expectation;   // was die Firmware daraufhin tun sollte
+    std::string title;         // short description (scenario name)
+    std::string behaviour;     // what the simulator does
+    std::string expectation;   // what the firmware should do in response
     ModelParams params;
 };
 
-// Alle Szenarien in fester Reihenfolge (einmal aufgebaut, danach unveraenderlich).
+// All scenarios in fixed order (built once, immutable afterwards).
 [[nodiscard]] const std::vector<Scenario>& all_scenarios();
-// Szenario nach exaktem Namen; nullptr, wenn es keines gibt.
+// Scenario by exact name; nullptr if there is none.
 [[nodiscard]] const Scenario* find_scenario(std::string_view name);
-// Mehrzeilige Uebersicht (Name, Titel, Verhalten, Erwartung).
-[[nodiscard]] std::string scenario_table();   // fuer --list
+// Multi-line overview (name, title, behaviour, expectation).
+[[nodiscard]] std::string scenario_table();   // for --list
 
 }  // namespace fountainer::sim

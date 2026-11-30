@@ -12,8 +12,7 @@
 #   test_power_mgmt         power_mgmt.c: low/high transitions, lock balance.
 #   test_task_measure       task_measure.c: chip temperature cycle.
 #   test_status_led         status_led.c: boot display, session, relay blink.
-#   test_hal                hal.c against simulated ADS1115/LEDC/GPIO drivers
-#                           (run once per hardware revision).
+#   test_hal                hal.c against simulated ADS1115/LEDC/GPIO drivers.
 #   test_tables             task_table.c + watchdog_table.c.
 #   test_canopen_task       canopen_task.c + co_core.c behind a TWAI mock.
 # Extra mocks live in test/host/mocks_device/ (searched before mocks/).
@@ -95,7 +94,6 @@ gcc "${CFLAGS[@]}" "${INC[@]}" "$HERE/test_status_led.c" "$ESP/src/device/status
 echo "== test_hal"
 gcc "${CFLAGS[@]}" "${INC[@]}" "$HERE/test_hal.c" "$ESP/src/device/hal.c" -lm -o "$OUTDIR/test_hal"
 "$OUTDIR/test_hal"
-"$OUTDIR/test_hal" hw2
 
 echo "== test_tables"
 gcc "${CFLAGS[@]}" "${INC[@]}" "$HERE/test_tables.c" "$ESP/src/main/task_table.c" \

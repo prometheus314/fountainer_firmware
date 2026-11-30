@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test des generischen Byte-Rings (src/components/logging/src/log_ring.c,
- * Entwurf/logger_datenstruktuer.md). Pure C — kein Mock noetig. Prueft
- * Roundtrip aller Felder, Truncation, Wrap-Marker an allen Offsets (Textlaengen-
- * Sweep), Eviction-Invarianten, iter_seek, clear-behaelt-seq und einen
- * randomisierten 100k-Stress gegen ein Schattenmodell.
+ * Host test of the generic byte ring (src/components/logging/src/log_ring.c,
+ * docs/design/logger_data_structure.md). Pure C - no mock needed. Checks the
+ * round trip of all fields, truncation, wrap markers at every offset (text
+ * length sweep), eviction invariants, iter_seek, clear-keeps-seq and a
+ * randomised 100k stress run against a shadow model.
  */
 #include <assert.h>
 #include <stdio.h>
@@ -26,13 +26,13 @@ static int s_checks;
         }                                                                 \
     } while (0)
 
-/* ----- Invarianten, nach jeder Operation pruefbar ----------------------- */
+/* ----- invariants, checkable after every operation ---------------------- */
 static void check_invariants(const log_ring_t *r)
 {
     CHECK(r->used <= r->capacity, "used <= capacity");
     CHECK(r->first_seq == r->next_seq - r->count, "first_seq == next_seq - count");
 
-    /* Iterator liefert exakt count Records, aufsteigende lueckenlose Seqs. */
+    /* Iterator yields exactly count records, ascending gapless seqs. */
     log_ring_iter_t it;
     log_ring_view_t v;
     log_ring_iter_begin(r, &it);
@@ -47,7 +47,7 @@ static void check_invariants(const log_ring_t *r)
     CHECK(n == r->count, "iterator yields count records");
 }
 
-/* ----- 1) Roundtrip aller Felder ---------------------------------------- */
+/* ----- 1) round trip of all fields -------------------------------------- */
 static void test_roundtrip(void)
 {
     static uint8_t buf[256];
@@ -70,14 +70,14 @@ static void test_roundtrip(void)
     CHECK(!(v.flags & LOG_RING_FLAG_TRUNCATED), "not truncated");
     CHECK(!log_ring_iter_next(&it, &v), "iterator exhausted");
 
-    /* argc 0..4, leerer Text, NULL-Text */
+    /* argc 0..4, empty text, NULL text */
     for (uint8_t a = 0; a <= 4; a++) {
         log_ring_push(&r, 1, 1, a, 0, args, a, a % 2 ? "" : NULL);
     }
     check_invariants(&r);
 }
 
-/* ----- 2) Truncation ---------------------------------------------------- */
+/* ----- 2) truncation ---------------------------------------------------- */
 static void test_truncation(void)
 {
     static uint8_t buf[256];
@@ -95,7 +95,7 @@ static void test_truncation(void)
     CHECK(strlen(v.text) == LOG_RING_MAX_TEXT, "truncated to max");
     CHECK(v.flags & LOG_RING_FLAG_TRUNCATED, "truncation flag set");
 
-    /* exakt maximale Laenge: KEIN Flag */
+    /* exactly the maximum length: NO flag */
     char exact[LOG_RING_MAX_TEXT + 1];
     memset(exact, 'y', LOG_RING_MAX_TEXT);
     exact[LOG_RING_MAX_TEXT] = '\0';
@@ -108,9 +108,9 @@ static void test_truncation(void)
     check_invariants(&r);
 }
 
-/* ----- 3) Wrap-Marker-Sweep --------------------------------------------- */
-/* Kleiner Ring + alle Textlaengen 0..47: der Wrap faellt dadurch auf jeden
- * moeglichen Offset, inkl. Exact-Fit (kein Marker) und 1-Byte-Restluecke. */
+/* ----- 3) wrap marker sweep --------------------------------------------- */
+/* Small ring + all text lengths 0..47: the wrap thus hits every possible
+ * offset, incl. exact fit (no marker) and a 1-byte remaining gap. */
 static void test_wrap_sweep(void)
 {
     for (size_t tl = 0; tl <= LOG_RING_MAX_TEXT; tl++) {
@@ -144,25 +144,25 @@ static void test_seek(void)
     uint32_t first = log_ring_first_seq(&r);
     uint32_t next  = log_ring_next_seq(&r);
 
-    /* mitten hinein */
+    /* into the middle */
     uint32_t since = first + 5;
     log_ring_iter_t it; log_ring_view_t v;
     log_ring_iter_begin(&r, &it);
     log_ring_iter_seek(&it, since);
     CHECK(log_ring_iter_next(&it, &v) && v.seq == since + 1, "seek lands after since");
 
-    /* vor dem Ring (Overflow-Fall): liefert ab first_seq */
+    /* before the ring (overflow case): yields from first_seq on */
     log_ring_iter_begin(&r, &it);
     log_ring_iter_seek(&it, 0);
     CHECK(log_ring_iter_next(&it, &v) && v.seq == first, "seek 0 -> oldest");
 
-    /* hinter dem Ring: leer */
+    /* past the ring: empty */
     log_ring_iter_begin(&r, &it);
     log_ring_iter_seek(&it, next);
     CHECK(!log_ring_iter_next(&it, &v), "seek past end -> empty");
 }
 
-/* ----- 5) clear behaelt Seq --------------------------------------------- */
+/* ----- 5) clear keeps seq ----------------------------------------------- */
 static void test_clear(void)
 {
     static uint8_t buf[256];
@@ -179,7 +179,7 @@ static void test_clear(void)
     check_invariants(&r);
 }
 
-/* ----- 6) randomisierter Stress gegen Schattenmodell --------------------- */
+/* ----- 6) randomised stress against a shadow model ---------------------- */
 typedef struct {
     uint32_t seq;
     uint8_t  level, module, argc;
@@ -197,7 +197,7 @@ static void test_stress(void)
     log_ring_t r;
     log_ring_init(&r, buf, sizeof buf);
 
-    static shadow_rec_t shadow[SHADOW_MAX];   /* Ringpuffer per seq-Index */
+    static shadow_rec_t shadow[SHADOW_MAX];   /* ring buffer by seq index */
     srand(20260816);
 
     for (int op = 0; op < 100000; op++) {
@@ -222,8 +222,8 @@ static void test_stress(void)
 
         if (op % 97 == 0) check_invariants(&r);
 
-        /* Voll-Vergleich alle 1000 Ops: jeder Ring-Record muss dem
-         * Schattenmodell entsprechen. */
+        /* Full comparison every 1000 ops: every ring record must match the
+         * shadow model. */
         if (op % 1000 == 999) {
             log_ring_iter_t it; log_ring_view_t v;
             log_ring_iter_begin(&r, &it);
@@ -246,17 +246,17 @@ static void test_stress(void)
 int main(void)
 {
     test_roundtrip();
-    printf("1) Roundtrip aller Felder ok\n");
+    printf("1) round trip of all fields ok\n");
     test_truncation();
-    printf("2) Truncation + Flag ok\n");
+    printf("2) truncation + flag ok\n");
     test_wrap_sweep();
-    printf("3) Wrap-Marker-Sweep (48 Textlaengen x 500 Pushes) ok\n");
+    printf("3) wrap marker sweep (48 text lengths x 500 pushes) ok\n");
     test_seek();
     printf("4) iter_seek ok\n");
     test_clear();
-    printf("5) clear behaelt Seq ok\n");
+    printf("5) clear keeps seq ok\n");
     test_stress();
-    printf("6) 100k-Stress gegen Schattenmodell ok\n");
-    printf("== LOG_RING TEST OK (%d Checks) ==\n", s_checks);
+    printf("6) 100k stress against shadow model ok\n");
+    printf("== LOG_RING TEST OK (%d checks) ==\n", s_checks);
     return 0;
 }

@@ -7,9 +7,9 @@
  *   GET  /              page (web/index.html via web_pages_gen.c)
  *   GET  /api/status    {"state","size","crc","error","max","ticks","tick_max_ms","mem_free","mem_min_free","stack_free"}
  *   GET  /api/script    stored script as text/plain (chunked)
- *   POST /api/script    body = script text  -> scripting_save   ("Speichern")
- *   POST /api/activate  -> Script_Command 2                       ("Aktivieren")
- *   POST /api/reset     -> Script_Command 3                       ("Zuruecksetzen")
+ *   POST /api/script    body = script text  -> scripting_save   ("Save")
+ *   POST /api/activate  -> Script_Command 2                       ("Activate")
+ *   POST /api/reset     -> Script_Command 3                       ("Reset")
  *   POST /api/stop      -> Script_Command 4
  * Handlers run in httpd's task; the scripting mutex serialises them against
  * the protocol tasks. Bodies are read into a transient heap buffer sized by
@@ -206,7 +206,7 @@ static int read_body(httpd_req_t *req, char *buf, size_t cap)
     return (int)got;
 }
 
-/* h_script_post — "Speichern": body -> scripting_save.
+/* h_script_post — "Save": body -> scripting_save.
  * Called by: httpd
  * Calls: read_body, scripting_save
  */

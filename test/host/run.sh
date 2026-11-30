@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
-# Host-Test der Pumpen-Zustandsmaschine (src/device/pump_manager.c) — ohne
-# ESP-IDF, nur gcc. pump_manager ist PURE (kein I/O, kein FreeRTOS): Druck/
-# Sensorstatus/Zeit gehen als Parameter hinein, Relais/Zustand/Metriken kommen
-# heraus — daher sind KEINE Mocks noetig. Verifiziert die Alt-Garantien
-# (Mindestzeiten, Trockenlauf, kein Start ueber OFF, AUTO-Hysterese, Max-
-# Laufzeit) plus das neue Verhalten (Drop-Bestaetigung, Recovering/Lockout,
-# Demand-Klassifikation, Leck-Verdacht, Startzahl-Schutz, Fault-Ack).
+# Host test of the pump state machine (src/device/pump_manager.c) — without
+# ESP-IDF, gcc only. pump_manager is PURE (no I/O, no FreeRTOS): pressure/
+# sensor status/time go in as parameters, relay/state/metrics come out — so
+# NO mocks are needed. Verifies the legacy guarantees (minimum times, dry
+# run, no start above OFF, AUTO hysteresis, max runtime) plus the newer
+# behaviour (drop confirmation, recovering/lockout, demand classification,
+# leak suspicion, starts-per-hour guard, fault ack).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ESP="$(cd "$HERE/../.." && pwd)"
@@ -20,8 +20,8 @@ gcc -Wall -Wextra \
 
 "$OUT"
 
-# Link-Score (Link_Robustness_v1): ebenfalls PURE — RSSI/Zaehler rein,
-# Score/Hysterese raus; testet Basiskurve, Malus-Caps, EMA und POOR/GOOD.
+# Link score (Link_Robustness_v1): also PURE — RSSI/counters in,
+# score/hysteresis out; tests base curve, penalty caps, EMA and POOR/GOOD.
 OUT2="${TMPDIR:-/tmp}/test_link_score"
 gcc -Wall -Wextra \
     -I "$ESP/src/network" \
@@ -30,8 +30,8 @@ gcc -Wall -Wextra \
 
 "$OUT2"
 
-# Log-Byte-Ring (logger_datenstruktuer.md): ebenfalls PURE — variable Records,
-# Wrap-Marker, DROP_OLDEST-Eviction, iter_seek; 100k-Stress gegen Schattenmodell.
+# Log byte ring (logger_data_structure.md): also PURE — variable records,
+# wrap marker, DROP_OLDEST eviction, iter_seek; 100k stress against a shadow model.
 OUT3="${TMPDIR:-/tmp}/test_log_ring"
 gcc -Wall -Wextra \
     -I "$ESP/src/components/logging/include" \
@@ -40,8 +40,8 @@ gcc -Wall -Wextra \
 
 "$OUT3"
 
-# Druck-Sample-Ring (drucksensor_datenstruktur.md): PURE — DROP_OLDEST,
-# lueckenlose Seqs, nicht-destruktiver since_seq-Cursor.
+# Pressure sample ring (pressure_sensor_data_structure.md): PURE — DROP_OLDEST,
+# gapless seqs, non-destructive since_seq cursor.
 OUT4="${TMPDIR:-/tmp}/test_pressure_ring"
 gcc -Wall -Wextra \
     -I "$ESP/src/components/pressure_history/include" \
@@ -50,9 +50,9 @@ gcc -Wall -Wextra \
 
 "$OUT4"
 
-# CANopen-Slave-Kern (co_core, CiA-301-Teilmenge): PURE — Frames/Zeit rein,
-# Frames raus; prueft NMT/Heartbeat, SDO expedited+segmentiert (Toggle,
-# Aborts, Timeout), TPDO/RPDO-Mapping via SDO, SYNC, EMCY byteexakt.
+# CANopen slave core (co_core, CiA 301 subset): PURE — frames/time in,
+# frames out; checks NMT/heartbeat, SDO expedited+segmented (toggle,
+# aborts, timeout), TPDO/RPDO mapping via SDO, SYNC, EMCY byte-exact.
 OUT5="${TMPDIR:-/tmp}/test_co_core"
 gcc -Wall -Wextra \
     -I "$ESP/src/components/canopen/include" \
@@ -61,17 +61,17 @@ gcc -Wall -Wextra \
 
 "$OUT5"
 
-# Datapoints (dp_write_batch: Validierung, Atomaritaet, Konkurrenz). Braucht
-# cJSON aus der Toolchain + Mocks -> eigener Runner.
+# Datapoints (dp_write_batch: validation, atomicity, concurrency). Needs
+# cJSON from the toolchain + mocks -> separate runner.
 bash "$HERE/run_datapoints.sh"
 
-# Modultests: Druckszenarien, command,
-# network_config, pump_task — gegen Stubs/Mocks, eigener Runner.
+# Module tests: pressure scenarios, command,
+# network_config, pump_task — against stubs/mocks, separate runner.
 bash "$HERE/run_modules.sh"
 
-# Geraeteschicht (HAL, Sensoren, LED, CANopen-Task, Tabellen), Netzwerk
-# (lokaler Server, OTA, WLAN, Link-Qualitaet) und Komponenten (Events, Tasks,
-# Watchdog, Logging, Factory-Daten, Datenpunkt-NVS) — je eigener Runner.
+# Device layer (HAL, sensors, LED, CANopen task, tables), network
+# (local server, OTA, WLAN, link quality) and components (events, tasks,
+# watchdog, logging, factory data, datapoint NVS) — one runner each.
 bash "$HERE/run_device.sh"
 bash "$HERE/run_network.sh"
 bash "$HERE/run_components.sh"

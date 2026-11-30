@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock: multi_heap (ESP-IDF heap component) als budgetierter
- * malloc-Wrapper. Die Arena-Groesse wird als Budget uebernommen, damit die
- * Engine-Tests "Arena erschoepft" wirklich erreichen; Statistik wie im
- * Original (frei / minimal frei / groesster Block). */
+ * Host-test mock: multi_heap (ESP-IDF heap component) as a budgeted malloc
+ * wrapper. The arena size becomes the budget so the engine tests really
+ * reach "arena exhausted"; statistics as in the original (free / minimum
+ * free / largest block). */
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

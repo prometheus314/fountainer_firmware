@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Fountainer Produktionsdatenbank",
-  "description": "Schema fuer production/devices.json (schema_version 1). Dokumentation; die Tools validieren manuell (kein jsonschema-Package noetig). Secrets liegen ausserhalb des Repos unter defaults.secrets_root.",
+  "title": "Fountainer production database",
+  "description": "Schema for production/devices.json (schema_version 1). Documentation; the tools validate manually (no jsonschema package needed). Secrets live outside the repo under defaults.secrets_root.",
   "type": "object",
   "required": ["schema_version", "defaults", "devices"],
   "properties": {
@@ -14,7 +14,7 @@
         "server_port": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "server_path": { "type": "string" },
         "hw_revision": { "type": "string" },
-        "secrets_root": { "type": "string", "description": "relativ zum Firmware-Repo-Root, ausserhalb des Repos" }
+        "secrets_root": { "type": "string", "description": "relative to the firmware repo root, outside the repo" }
       }
     },
     "devices": {
@@ -24,8 +24,8 @@
         "required": ["record_id", "serial", "serial_u64", "device_id", "hw_revision", "server", "security", "manufacturing"],
         "properties": {
           "record_id": { "type": "integer", "minimum": 0 },
-          "serial": { "type": "string", "pattern": "^FNT-[0-9]{6}$", "description": "menschenlesbares Label; primaere Geraeteidentitaet auf dem Draht ist serial_u64" },
-          "serial_u64": { "type": "string", "pattern": "^0x[0-9A-F]{16}$", "description": "Schema 0x00464E5400000000 + N (\\0FNT + Nummer)" },
+          "serial": { "type": "string", "pattern": "^FNT-[0-9]{6}$", "description": "human-readable label; the primary device identity on the wire is serial_u64" },
+          "serial_u64": { "type": "string", "pattern": "^0x[0-9A-F]{16}$", "description": "scheme 0x00464E5400000000 + N (\\0FNT + number)" },
           "device_id": { "type": "string", "pattern": "^fnt-[0-9]{6}$" },
           "hw_revision": { "type": "string" },
           "server": {
@@ -40,9 +40,9 @@
             "type": "object",
             "required": ["client_cert", "client_key", "hmac_key", "hmac_key_id", "bearer_token"],
             "properties": {
-              "client_cert": { "type": "string", "description": "Pfad relativ zu defaults.secrets_root" },
+              "client_cert": { "type": "string", "description": "path relative to defaults.secrets_root" },
               "client_key": { "type": "string" },
-              "hmac_key": { "type": "string", "description": "Datei mit 64 Hex-Zeichen (32-Byte-Key)" },
+              "hmac_key": { "type": "string", "description": "file with 64 hex characters (32-byte key)" },
               "hmac_key_id": { "type": "string" },
               "bearer_token": { "type": "string" }
             }

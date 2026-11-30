@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Siehe stubs_common.h. */
+ * See stubs_common.h. */
 #include <stdarg.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -14,7 +14,7 @@
 #include "data_store.h"
 
 stub_state_t g_stub;
-int64_t g_mock_time_us = 1000000;   /* 1 s nach "Boot" */
+int64_t g_mock_time_us = 1000000;   /* 1 s after "boot" */
 
 void stub_reset(void)
 {

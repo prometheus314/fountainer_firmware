@@ -1,0 +1,84 @@
+graph LR
+  linkStyle default fill:#ffffff
+
+  subgraph diagram ["Component View: Fountainer device - Firmware application"]
+    style diagram fill:#ffffff,stroke:#ffffff
+
+    3["<div style='font-weight: bold'>Fountainer server</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Device server (cloud):<br />protocol v2.2, telemetry,<br />control, logs, OTA images.</div>"]
+    style 3 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    4["<div style='font-weight: bold'>Maintenance client</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Local session<br />(local_maintenance_client.py)<br />on the same network as the<br />device.</div>"]
+    style 4 fill:#999999,stroke:#6b6b6b,color:#ffffff
+
+    subgraph 8 ["Fountainer device"]
+      style 8 fill:#ffffff,stroke:#0b4884,color:#0b4884
+
+      subgraph 9 ["Firmware application"]
+        style 9 fill:#ffffff,stroke:#2e6295,color:#2e6295
+
+        10["<div style='font-weight: bold'>main</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/main]</div><div style='font-size: 80%; margin-top:10px'>Boot sequence, wiring<br />(callbacks), task and<br />watchdog tables, 5 s monitor.</div>"]
+        style 10 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        11["<div style='font-weight: bold'>task_manager</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/components/task_manager]</div><div style='font-size: 80%; margin-top:10px'>Periodic tasks from the task<br />table, runtime/stack<br />monitoring.</div>"]
+        style 11 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        12["<div style='font-weight: bold'>watchdog</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/components/watchdog]</div><div style='font-size: 80%; margin-top:10px'>Supervision channels with<br />staged recovery and reboot<br />limiter.</div>"]
+        style 12 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        13["<div style='font-weight: bold'>event_manager</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/components/event_manager]</div><div style='font-size: 80%; margin-top:10px'>Publish/subscribe bus with<br />its own dispatch task.</div>"]
+        style 13 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        14["<div style='font-weight: bold'>datapoints</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/components/datapoints]</div><div style='font-size: 80%; margin-top:10px'>Datapoint catalogue<br />(dp_list.def): RAM storage,<br />validation, NVS persistence.</div>"]
+        style 14 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        15["<div style='font-weight: bold'>logging</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/components/logging]</div><div style='font-size: 80%; margin-top:10px'>Structured log records: RAM<br />ring, flash tier, repeat<br />suppression.</div>"]
+        style 15 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        16["<div style='font-weight: bold'>factory_config</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/components/factory_config]</div><div style='font-size: 80%; margin-top:10px'>Reads the device identity<br />from the factory partition<br />(fallback: compiled in).</div>"]
+        style 16 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        17["<div style='font-weight: bold'>core</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/core]</div><div style='font-size: 80%; margin-top:10px'>Reboot path, debug output,<br />power management, data_store.</div>"]
+        style 17 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        18["<div style='font-weight: bold'>wlan_com</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/network]</div><div style='font-size: 80%; margin-top:10px'>Wi-Fi connection with<br />backoff.</div>"]
+        style 18 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        19["<div style='font-weight: bold'>network_config</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/network]</div><div style='font-size: 80%; margin-top:10px'>Network_* datapoints, backup,<br />trial reboot with rollback.</div>"]
+        style 19 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        20["<div style='font-weight: bold'>link_quality</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/network]</div><div style='font-size: 80%; margin-top:10px'>Link score from RSSI and<br />error counters, POOR/GOOD.</div>"]
+        style 20 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        21["<div style='font-weight: bold'>task_com</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/network]</div><div style='font-size: 80%; margin-top:10px'>Binds the protocol to the<br />device: dp_write, commands,<br />log/history responses.</div>"]
+        style 21 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        22["<div style='font-weight: bold'>clientside_protocol</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/components/clientside_protocol]</div><div style='font-size: 80%; margin-top:10px'>Protocol client v2.2:<br />session, HMAC auth, WSS<br />transport, TX queue.</div>"]
+        style 22 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        23["<div style='font-weight: bold'>local_server</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/network/local_server]</div><div style='font-size: 80%; margin-top:10px'>Local WSS server :4443 (mTLS)<br />for maintenance sessions.</div>"]
+        style 23 fill:#85bbf0,stroke:#5d82a8,color:#000000
+        24["<div style='font-weight: bold'>ota_task</div><div style='font-size: 70%; margin-top: 0px'>[Component: src/network]</div><div style='font-size: 80%; margin-top:10px'>Download, SHA-256 and<br />signature check, slot switch.</div>"]
+        style 24 fill:#85bbf0,stroke:#5d82a8,color:#000000
+      end
+
+      35[("<div style='font-weight: bold'>NVS</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash partition nvs]</div><div style='font-size: 80%; margin-top:10px'>Persistent datapoints<br />(configuration, network,<br />backup).</div>")]
+      style 35 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      36[("<div style='font-weight: bold'>Flash log</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash partition logstore]</div><div style='font-size: 80%; margin-top:10px'>WARN+ records, survive reboot<br />and power loss.</div>")]
+      style 36 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      37[("<div style='font-weight: bold'>Factory data</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash partition factory]</div><div style='font-size: 80%; margin-top:10px'>Serial number, device_id,<br />certificate/key, HMAC key<br />(series production).</div>")]
+      style 37 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      39[("<div style='font-weight: bold'>App slots</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash partitions]</div><div style='font-size: 80%; margin-top:10px'>A/B firmware slots<br />ota_0/ota_1 with otadata.</div>")]
+      style 39 fill:#438dd5,stroke:#2e6295,color:#ffffff
+    end
+
+    10-. "<div>Starts periodic tasks</div><div style='font-size: 70%'></div>" .->11
+    10-. "<div>Registers channels</div><div style='font-size: 70%'></div>" .->12
+    11-. "<div>Heartbeats</div><div style='font-size: 70%'></div>" .->12
+    18-. "<div>Wi-Fi connected/disconnected</div><div style='font-size: 70%'></div>" .->13
+    13-. "<div>Session edges</div><div style='font-size: 70%'></div>" .->20
+    13-. "<div>Start/stop with Wi-Fi</div><div style='font-size: 70%'></div>" .->23
+    13-. "<div>Events as log records</div><div style='font-size: 70%'></div>" .->15
+    19-. "<div>Network_*, Backup_*</div><div style='font-size: 70%'></div>" .->14
+    19-. "<div>Configuration</div><div style='font-size: 70%'></div>" .->18
+    21-. "<div>Configuration, callbacks</div><div style='font-size: 70%'></div>" .->22
+    21-. "<div>Identity, keys</div><div style='font-size: 70%'></div>" .->16
+    21-. "<div>dp_report / dp_write</div><div style='font-size: 70%'></div>" .->14
+    21-. "<div>Starts update</div><div style='font-size: 70%'></div>" .->24
+    23-. "<div>Shared fill callbacks</div><div style='font-size: 70%'></div>" .->21
+    22-. "<div>Session, telemetry</div><div style='font-size: 70%'>[WSS :8443]</div>" .->3
+    24-. "<div>Downloads image</div><div style='font-size: 70%'>[HTTPS]</div>" .->3
+    24-. "<div>Writes, activates</div><div style='font-size: 70%'></div>" .->39
+    4-. "<div>Local session</div><div style='font-size: 70%'>[WSS :4443]</div>" .->23
+    20-. "<div>Net_*</div><div style='font-size: 70%'></div>" .->14
+    14-. "<div>Persistence</div><div style='font-size: 70%'></div>" .->35
+    15-. "<div>WARN+</div><div style='font-size: 70%'></div>" .->36
+    16-. "<div>Reads</div><div style='font-size: 70%'></div>" .->37
+    17-. "<div>Clean shutdown before reboot</div><div style='font-size: 70%'></div>" .->18
+
+  end

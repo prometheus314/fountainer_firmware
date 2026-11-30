@@ -38,7 +38,7 @@ static void oncmd(const cJSON *m, cJSON *res, void *u) {
     cJSON *rb = cJSON_AddObjectToObject(res, "readback");
     cJSON_AddNumberToObject(rb, "Fon_Current_State", 3);
 }
-/* Druck-Historien-Stub: 3 Samples gesamt, liefert ab since_seq+1. */
+/* Pressure history stub: 3 samples in total, returns from since_seq+1 on. */
 static void fillhist(cJSON *body, uint32_t since, uint32_t maxs, void *u) {
     (void)u;
     cJSON_AddNumberToObject(body, "next_seq", 4);
@@ -272,13 +272,13 @@ int main(void) {
     if (strcmp(st2, "rejected") != 0) fail++;
     cJSON_Delete(cr2);
 
-    /* Wire-Werte-Golden-Check: muessen mit fountain_proto/_messages.py
-     * (HISTORY_READ=22 / HISTORY_BATCH=23) uebereinstimmen. */
+    /* Golden check of the wire values: must match fountain_proto/_messages.py
+     * (HISTORY_READ=22 / HISTORY_BATCH=23). */
     printf("5b) wire values: history_read=%d history_batch=%d\n",
            (int)FP_MSG_HISTORY_READ, (int)FP_MSG_HISTORY_BATCH);
     if (FP_MSG_HISTORY_READ != 22 || FP_MSG_HISTORY_BATCH != 23) fail++;
 
-    /* Signiertes history_read -> history_batch mit in_reply_to + Samples. */
+    /* Signed history_read -> history_batch with in_reply_to + samples. */
     cJSON *hr = cJSON_CreateObject();
     cJSON_AddNumberToObject(hr, "v", 2);
     cJSON_AddStringToObject(hr, "type", "history_read");
@@ -296,7 +296,7 @@ int main(void) {
     const cJSON *hbSamples = cJSON_GetObjectItem(hb, "samples");
     const cJSON *hbReply = cJSON_GetObjectItem(hb, "in_reply_to");
     int nSamples = cJSON_IsArray(hbSamples) ? cJSON_GetArraySize(hbSamples) : -1;
-    printf("5c) history_read verifiziert -> %s, samples=%d, in_reply_to=%s\n",
+    printf("5c) history_read verified -> %s, samples=%d, in_reply_to=%s\n",
            last_type(), nSamples,
            cJSON_IsString(hbReply) ? hbReply->valuestring : "?");
     if (strcmp(last_type(), "history_batch") != 0 || nSamples != 2 ||
@@ -304,13 +304,13 @@ int main(void) {
         fail++;
     cJSON_Delete(hb);
 
-    /* Unsigniertes history_read wird verworfen (keine Antwort). */
+    /* Unsigned history_read is dropped (no reply). */
     g_last[0] = '\0';
     fp_session_message_handle(&s,
         "{\"v\":2,\"type\":\"history_read\",\"ts\":1,\"msg_id\":\"hist-2\","
         "\"since_seq\":0}");
-    printf("5d) unsigniertes history_read -> Antwort? %s (erwartet: keine)\n",
-           g_last[0] ? last_type() : "keine");
+    printf("5d) unsigned history_read -> reply? %s (expected: none)\n",
+           g_last[0] ? last_type() : "none");
     if (g_last[0] != '\0') fail++;
 
     fail += two_instance_test(&cfg, key);

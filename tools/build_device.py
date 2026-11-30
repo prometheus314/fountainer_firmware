@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
-"""build_device.py — erzeugt die geraetespezifischen Produktionsartefakte
-(serienfertigung.md §16): factory.bin + manufacturing_manifest.json.
+"""build_device.py — creates the per-device production artifacts
+(series_production.md §16): factory.bin + manufacturing_manifest.json.
 
     python3 tools/build_device.py --serial FNT-000001 [--version <x.y.z>]
 
-Voraussetzung: dist/<version>/release/ existiert (tools/build_release.py).
-Kompiliert KEINE Firmware — das Release-Image ist fuer alle Geraete identisch
-(Stufe 2). Status-Uebergang: allocated/provisioned -> provisioned.
+Prerequisite: dist/<version>/release/ exists (tools/build_release.py).
+Does NOT compile firmware — the release image is identical for all devices.
+Status transition: allocated/provisioned -> provisioned.
 """
 import argparse
 import hashlib
@@ -25,12 +25,12 @@ PENV_PY = Path.home() / ".platformio" / "penv" / "bin" / "python"
 
 
 def sha256(path: Path) -> str:
-    """SHA-256 der Datei als Hex-String."""
+    """SHA-256 of the file as a hex string."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def cert_cn(cert: Path) -> str:
-    """Common Name (CN) aus dem Subject des Zertifikats (via openssl), sonst ''."""
+    """Common name (CN) from the certificate's subject (via openssl), else ''."""
     out = subprocess.run(["openssl", "x509", "-in", str(cert), "-noout", "-subject"],
                          capture_output=True, text=True, check=True).stdout
     for part in out.replace("subject=", "").split(","):
@@ -41,7 +41,7 @@ def cert_cn(cert: Path) -> str:
 
 
 def nvs_sanity_keys(bin_path: Path) -> list:
-    """Key-NAMEN (niemals Werte!) aus factory.bin — via IDF nvs_tool."""
+    """Key NAMES (never values!) from factory.bin — via the IDF nvs_tool."""
     tools = sorted(Path.home().glob(
         ".platformio/packages/framework-espidf*/components/nvs_flash/nvs_partition_tool/nvs_tool.py"))
     if not tools:
@@ -50,16 +50,16 @@ def nvs_sanity_keys(bin_path: Path) -> list:
                        capture_output=True, text=True)
     if r.returncode != 0:
         return []
-    # Format: " device:serial = <wert>" — nur die Key-Namen extrahieren,
-    # Werte (PEMs, Bearer) duerfen NIE ins Log.
+    # Format: " device:serial = <value>" — extract only the key names,
+    # values (PEMs, bearer) must NEVER reach the log.
     import re
     return re.findall(r"^\s*device:(\w+)\s*(?:\[\d+\])?\s*=",
                       r.stdout, flags=re.MULTILINE)
 
 
 def update_status(serial: str, status: str, extra: dict | None = None):
-    """Fertigungsstatus des Geraets in production/devices.json setzen (atomar
-    ueber eine Temp-Datei); extra ergaenzt weitere manufacturing-Felder."""
+    """Set the device's manufacturing status in production/devices.json
+    (atomically via a temp file); extra adds further manufacturing fields."""
     with open(DEVICES_JSON) as f:
         db = json.load(f)
     rec = next(d for d in db["devices"] if d["serial"] == serial)
@@ -74,7 +74,7 @@ def update_status(serial: str, status: str, extra: dict | None = None):
 
 
 def main():
-    """factory.bin und manufacturing_manifest.json fuer --serial erzeugen."""
+    """Create factory.bin and manufacturing_manifest.json for --serial."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--serial", required=True)
     ap.add_argument("--version", default=None)
@@ -84,21 +84,21 @@ def main():
     release = FW_ROOT / "dist" / version / "release"
     manifest_path = release / "build_manifest.json"
     if not manifest_path.exists():
-        sys.exit(f"FEHLER: {manifest_path} fehlt — erst tools/build_release.py laufen lassen")
+        sys.exit(f"ERROR: {manifest_path} missing — run tools/build_release.py first")
     build_manifest = json.loads(manifest_path.read_text())
 
     db, rec = gen_factory_nvs.load_record(args.serial)
     status = rec["manufacturing"]["status"]
     if status not in ("allocated", "provisioned"):
-        sys.exit(f"FEHLER: {args.serial} hat Status {status!r} — "
-                 f"erwartet allocated/provisioned")
+        sys.exit(f"ERROR: {args.serial} has status {status!r} — "
+                 f"expected allocated/provisioned")
 
-    # Secrets pruefen (Existenz macht gen_factory_nvs; hier zusaetzlich CN).
+    # Check the secrets (gen_factory_nvs checks existence; here also the CN).
     sroot = FW_ROOT / db["defaults"]["secrets_root"]
     cert = sroot / rec["security"]["client_cert"]
     cn = cert_cn(cert)
     if cn != rec["device_id"]:
-        sys.exit(f"FEHLER: Zertifikat-CN {cn!r} != device_id {rec['device_id']!r}")
+        sys.exit(f"ERROR: certificate CN {cn!r} != device_id {rec['device_id']!r}")
 
     devdir = FW_ROOT / "dist" / version / "devices" / args.serial
     factory_bin = devdir / "factory.bin"
@@ -108,10 +108,10 @@ def main():
     expected = {"serial", "device_id", "hw_rev", "server", "server_port", "bearer",
                 "hmac_key", "hmac_kid", "batch", "prod_date", "client_cert", "client_key"}
     if keys and not expected.issubset(set(keys)):
-        sys.exit(f"FEHLER: factory.bin unvollstaendig — fehlende Keys: "
+        sys.exit(f"ERROR: factory.bin incomplete — missing keys: "
                  f"{sorted(expected - set(keys))}")
-    print(f"factory.bin Sanity: {len(keys) or 'nvs_tool n/a —'} Keys "
-          f"{'OK' if keys else '(Groessen-Check only)'}")
+    print(f"factory.bin sanity: {len(keys) or 'nvs_tool n/a —'} keys "
+          f"{'OK' if keys else '(size check only)'}")
 
     mm = {
         "serial": rec["serial"],
@@ -133,7 +133,7 @@ def main():
     (devdir / "manufacturing_manifest.json").write_text(json.dumps(mm, indent=2) + "\n")
 
     update_status(args.serial, "provisioned")
-    print(f"{args.serial} provisioniert -> {devdir}")
+    print(f"{args.serial} provisioned -> {devdir}")
 
 
 if __name__ == "__main__":

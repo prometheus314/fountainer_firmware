@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
-## Managed-Dependencies dieser Komponente (ESP-IDF Component Manager).
-## json (cJSON) und mbedtls sind Teil von ESP-IDF; esp_websocket_client kommt
-## aus esp-protocols und wird hierüber eingezogen.
+## Managed dependencies of this component (ESP-IDF Component Manager).
+## json (cJSON) and mbedtls are part of ESP-IDF; esp_websocket_client comes
+## from esp-protocols and is pulled in through this file.
 dependencies:
   espressif/esp_websocket_client: "^1.2.0"
   idf: ">=5.0"

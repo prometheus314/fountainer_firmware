@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock fuer die Scripting-Tests: NVS als kleiner In-Memory-Store
- * (Key -> Blob), damit script_store.c echte Roundtrips, "Reboots" (erneutes
- * init ohne Loeschen) und Fehlerinjektion (naechstes set_blob schlaegt fehl)
- * erfaehrt. Ersetzt test/host/mocks/nvs.h ueber die Include-Reihenfolge. */
+ * Host-test mock for the scripting tests: NVS as a small in-memory store
+ * (key -> blob) so script_store.c sees real round trips, "reboots" (init
+ * again without erasing) and fault injection (next set_blob fails).
+ * Replaces test/host/mocks/nvs.h through the include order. */
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -34,13 +34,13 @@ typedef struct {
 
 typedef struct {
     nvs_mock_entry_t e[NVS_MOCK_KEYS];
-    int  fail_next_set;     /* >0: so viele set_blob-Aufrufe schlagen fehl */
-    int  fail_open;         /* 1: nvs_open schlaegt fehl */
+    int  fail_next_set;     /* >0: that many set_blob calls fail */
+    int  fail_open;         /* 1: nvs_open fails */
     int  set_calls, erase_calls, commit_calls;
     char cur_ns[16];
 } nvs_mock_t;
 
-extern nvs_mock_t g_nvs_mock;          /* definiert in mocks_scripting.c */
+extern nvs_mock_t g_nvs_mock;          /* defined in mocks_scripting.c */
 
 static inline void nvs_mock_reset(void) { memset(&g_nvs_mock, 0, sizeof g_nvs_mock); }
 
@@ -106,7 +106,7 @@ static inline esp_err_t nvs_erase_key(nvs_handle_t h, const char *k)
 }
 static inline esp_err_t nvs_commit(nvs_handle_t h) { (void)h; g_nvs_mock.commit_calls++; return ESP_OK; }
 static inline void      nvs_close(nvs_handle_t h)  { (void)h; }
-/* u8/u16 wie im Basis-Mock (network_config nutzt sie; hier ungenutzt). */
+/* u8/u16 as in the base mock (network_config uses them; unused here). */
 static inline esp_err_t nvs_get_u8(nvs_handle_t h, const char *k, uint8_t *o)
 { (void)h; (void)k; (void)o; return ESP_ERR_NVS_NOT_FOUND; }
 static inline esp_err_t nvs_set_u8(nvs_handle_t h, const char *k, uint8_t v)

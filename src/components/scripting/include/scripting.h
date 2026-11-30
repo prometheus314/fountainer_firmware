@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
  * scripting — command/state logic behind the Script_* datapoints
- * (DOKU/Scripting.md). Owns the scripting mutex, mirrors the store into
+ * (docs/Scripting.md). Owns the scripting mutex, mirrors the store into
  * Script_State/_Size/_CRC/_Error, executes Script_Command and drives the
  * JavaScript engine (Duktape, script_engine.h) through script_runner.h:
  * "active" means the script task is running tick() every SCRIPTING_TICK_MS.
@@ -19,11 +19,11 @@
 #include "script_store.h"
 
 /* ---- Engine sizing (no Kconfig in this project: compile-time defaults,
- *      overridable via build flags; measured in DOKU/Messungen_Scripting.md) */
+ *      overridable via build flags; measured in docs/Scripting_Measurements.md) */
 #ifndef SCRIPTING_ARENA_BYTES
 #define SCRIPTING_ARENA_BYTES     (32u * 1024u)  /* static Duktape heap (multi_heap): empty heap
                                                    * ~3.5 kB, compile peak ~4x source -> 4 kB
-                                                   * script ~20 kB (Devkit 09.11.)             */
+                                                   * script ~20 kB (measured on target)        */
 #endif
 #ifndef SCRIPTING_TASK_STACK
 #define SCRIPTING_TASK_STACK      12288u         /* script task stack, bytes: ~6 kB used at

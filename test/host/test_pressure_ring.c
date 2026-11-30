@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test des Druck-Sample-Rings (src/components/pressure_history/src/
- * pressure_ring.c, Entwurf/drucksensor_datenstruktur.md). Pure C. Prueft
- * DROP_OLDEST + Seq-Kontinuitaet, den nicht-destruktiven read_since-Cursor
- * (inkl. Luecken-/Leer-Faellen), High-Watermark/Overwritten und einen
- * randomisierten 10k-Stress gegen ein Schattenmodell.
+ * Host test of the pressure sample ring (src/components/pressure_history/src/
+ * pressure_ring.c, docs/design/pressure_sensor_data_structure.md). Pure C. Checks
+ * DROP_OLDEST + seq continuity, the non-destructive read_since cursor
+ * (incl. gap/empty cases), high watermark/overwritten and a randomized
+ * 10k stress run against a shadow model.
  */
 #include <assert.h>
 #include <stdio.h>
@@ -61,7 +61,7 @@ static void test_drop_oldest(void)
     CHECK(pressure_ring_overwritten(&r) == 150, "overwritten counter");
     CHECK(pressure_ring_high_watermark(&r) == CAP, "high watermark");
 
-    /* Cursor vor dem Ring (Luecke): liefert ab first_seq */
+    /* Cursor before the ring (gap): returns from first_seq on */
     static pressure_sample_t out[CAP];
     size_t n = pressure_ring_read_since(&r, 100, out, CAP);
     CHECK(n == CAP, "gap read returns full ring");
@@ -70,7 +70,7 @@ static void test_drop_oldest(void)
         CHECK(out[i].pressure_mbar == (uint16_t)(150 + i), "values match");
     }
 
-    /* Teil-Lesen mitten im Ring + max-Begrenzung */
+    /* Partial read from the middle of the ring + max limit */
     n = pressure_ring_read_since(&r, 200, out, 10);
     CHECK(n == 10 && out[0].sequence == 201 && out[9].sequence == 210,
           "partial read with max");
@@ -78,7 +78,7 @@ static void test_drop_oldest(void)
 
 static void test_stress(void)
 {
-    static pressure_sample_t storage[7];   /* kleine Kapazitaet = viel Wrap */
+    static pressure_sample_t storage[7];   /* small capacity = lots of wrap */
     pressure_ring_t r;
     pressure_ring_init(&r, storage, 7);
 
@@ -121,11 +121,11 @@ static void test_stress(void)
 int main(void)
 {
     test_basic();
-    printf("1) Basis-Roundtrip ok\n");
+    printf("1) basic roundtrip ok\n");
     test_drop_oldest();
-    printf("2) DROP_OLDEST + Cursor/Luecken ok\n");
+    printf("2) DROP_OLDEST + cursor/gaps ok\n");
     test_stress();
-    printf("3) 10k-Stress gegen Schattenmodell ok\n");
-    printf("== PRESSURE_RING TEST OK (%d Checks) ==\n", s_checks);
+    printf("3) 10k stress against shadow model ok\n");
+    printf("== PRESSURE_RING TEST OK (%d checks) ==\n", s_checks);
     return 0;
 }

@@ -36,4 +36,4 @@ content = (
 )
 if not dst.exists() or dst.read_text(encoding="utf-8") != content:
     dst.write_text(content, encoding="utf-8")
-    print(f"gen_web_pages: {dst.name} regeneriert ({len(body)} B)")
+    print(f"gen_web_pages: {dst.name} regenerated ({len(body)} B)")

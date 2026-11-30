@@ -11,22 +11,22 @@
 
 #define TAG "status_led"
 
-#define LED_BOOT_SHOW_US   (5 * 1000 * 1000)  /* beide LEDs an nach Power-up */
-#define LED_BLINK_HALF_US  (500 * 1000)       /* Sekundentakt: 500 ms an/aus */
+#define LED_BOOT_SHOW_US   (5 * 1000 * 1000)  /* both LEDs on after power-up  */
+#define LED_BLINK_HALF_US  (500 * 1000)       /* 1 Hz blink: 500 ms on/off    */
 
-/* ACTIVE LOW: 3V3 -> Vorwiderstand -> LED -> GPIO. */
+/* ACTIVE LOW: 3V3 -> series resistor -> LED -> GPIO. */
 #define LED_ON  0
 #define LED_OFF 1
 
-static bool               s_bPresent;      /* Board hat LED-Pins            */
-static volatile bool      s_bBootPhase;    /* 5-s-Anzeige laeuft noch       */
-static volatile bool      s_bCommActive;   /* Session zum Server steht      */
-static volatile bool      s_bRelayOn;      /* SSR-Ausgang geschaltet        */
-static volatile bool      s_bBlinkLevel;   /* aktueller Blink-Pegel gruen   */
-static esp_timer_handle_t s_hBootTimer;    /* One-Shot, 5 s                 */
-static esp_timer_handle_t s_hBlinkTimer;   /* periodisch, 500 ms            */
-/* Schuetzt die LED-Zustandsuebergaenge zwischen Pump-Task (relay), Event-
- * Dispatch-Task (comm) und esp_timer-Task (Callbacks). */
+static bool               s_bPresent;      /* board has LED pins            */
+static volatile bool      s_bBootPhase;    /* 5 s display still running     */
+static volatile bool      s_bCommActive;   /* server session is up          */
+static volatile bool      s_bRelayOn;      /* SSR output switched           */
+static volatile bool      s_bBlinkLevel;   /* current green blink level     */
+static esp_timer_handle_t s_hBootTimer;    /* one-shot, 5 s                 */
+static esp_timer_handle_t s_hBlinkTimer;   /* periodic, 500 ms              */
+/* Protects the LED state transitions between the pump task (relay), the
+ * event dispatch task (comm) and the esp_timer task (callbacks). */
 static portMUX_TYPE       s_stLock = portMUX_INITIALIZER_UNLOCKED;
 
 /* led_set — drive one ACTIVE-LOW LED pin (true = lit).
@@ -38,11 +38,11 @@ static void led_set(gpio_num_t ePin, bool bOn)
     gpio_set_level(ePin, bOn ? LED_ON : LED_OFF);
 }
 
-/* Gruen-Logik (Prioritaet absteigend), Aufrufer haelt s_stLock:
- *   1. Boot-Anzeige (5 s)          -> an (macht boot_timer_cb)
- *   2. SSR geschaltet              -> blinkt im Sekundentakt
- *   3. Server-Session steht        -> Dauerlicht
- *   4. sonst                       -> aus */
+/* Green logic (descending priority), caller holds s_stLock:
+ *   1. boot display (5 s)          -> on (done by boot_timer_cb)
+ *   2. SSR switched                -> blinks once per second
+ *   3. server session up           -> steady
+ *   4. otherwise                   -> off */
 /* green_apply_locked — recompute the green LED from the three state flags.
  *
  * Relay on: start the 500-ms blink timer if not already running (first half
@@ -56,7 +56,7 @@ static void led_set(gpio_num_t ePin, bool bOn)
  */
 static void green_apply_locked(void)
 {
-    if (s_bBootPhase) return;                 /* Boot-Anzeige hat Vorrang */
+    if (s_bBootPhase) return;                 /* boot display has priority */
     if (s_bRelayOn) {
         if (!esp_timer_is_active(s_hBlinkTimer)) {
             s_bBlinkLevel = true;
@@ -103,14 +103,14 @@ static void boot_timer_cb(void *pvArg)
     s_bBootPhase = false;
     led_set(hal_pins()->eLedRed, false);
     led_set(hal_pins()->eLedGreen, false);
-    green_apply_locked();                     /* gemerkten Zustand anwenden */
+    green_apply_locked();                     /* apply remembered state */
     taskEXIT_CRITICAL(&s_stLock);
     logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG, "boot display done");
 }
 
 /* status_led_init — detect LED pins, light both, arm the 5-s boot timer.
  *
- * Boards without LED pins (devkit): s_bPresent=false, returns true, every
+ * Pin map without LED pins (GPIO_NUM_NC): s_bPresent=false, returns true, every
  * later call is a no-op. Level is set BEFORE the direction switch to avoid
  * an off-glitch. Creates both esp_timers; false only if that fails.
  * Called by: hal_setup (src/device/hal.c)
@@ -122,12 +122,12 @@ bool status_led_init(void)
     const hal_pins_t *pstPins = hal_pins();
     s_bPresent = (pstPins->eLedRed != GPIO_NUM_NC &&
                   pstPins->eLedGreen != GPIO_NUM_NC);
-    if (!s_bPresent) return true;             /* Devkit: keine Status-LEDs */
+    if (!s_bPresent) return true;             /* no status LEDs */
 
     const gpio_num_t aePins[] = { pstPins->eLedRed, pstPins->eLedGreen };
     for (size_t i = 0; i < 2; i++) {
         gpio_reset_pin(aePins[i]);
-        /* Pegel VOR der Richtungsumschaltung setzen — kein Aus-Glitch. */
+        /* Set the level BEFORE switching the direction - no off glitch. */
         gpio_set_level(aePins[i], LED_ON);
         gpio_set_direction(aePins[i], GPIO_MODE_OUTPUT);
     }
@@ -177,7 +177,7 @@ void status_led_comm_active(bool bActive)
  */
 void status_led_relay_active(bool bOn)
 {
-    /* Idempotent und billig: hal_relay_set ruft dies in jedem Pump-Zyklus. */
+    /* Idempotent and cheap: hal_relay_set calls this in every pump cycle. */
     if (!s_bPresent || bOn == s_bRelayOn) return;
     taskENTER_CRITICAL(&s_stLock);
     s_bRelayOn = bOn;

@@ -1,23 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
 #
-# Pre-build: erzeugt die Build-Informationen (serienfertigung.md §14) in zwei
-# Headern unter src/main/ (bewusst NICHT generated/ im Root — das laege
-# ausserhalb von src-Glob und INCLUDE_DIRS):
+# Pre-build: generates the build information (series_production.md §14) in two
+# headers under src/main/ (deliberately NOT generated/ in the root — that would
+# be outside the src glob and INCLUDE_DIRS):
 #
-#   build_info_gen.h         jeder Build neu (ein Build IST ein neuer Stempel):
-#       BUILD_TIMESTAMP_MS       Kompatibilitaet (bestehender Name)
-#       FOUNTAINER_BUILD_VERSION aus env FOUNTAINER_BUILD_VERSION, wenn gesetzt
-#                                (Release-Build: build_release.py pinnt den Wert
-#                                EINMAL pro Release, alle Geraete identisch),
-#                                sonst = BUILD_TIMESTAMP_MS (Dev-Build).
-#   build_info_static_gen.h  write-if-changed (kein Massen-Rebuild):
-#       FOUNTAINER_FW_VERSION    aus version.txt
+#   build_info_gen.h         rewritten on every build (a build IS a new stamp):
+#       BUILD_TIMESTAMP_MS       compatibility (existing name)
+#       FOUNTAINER_BUILD_VERSION from env FOUNTAINER_BUILD_VERSION when set
+#                                (release build: build_release.py pins the value
+#                                ONCE per release, identical for all devices),
+#                                otherwise = BUILD_TIMESTAMP_MS (dev build).
+#   build_info_static_gen.h  write-if-changed (no mass rebuild):
+#       FOUNTAINER_FW_VERSION    from version.txt
 #       FOUNTAINER_BUILD_GIT_SHA git rev-parse --short HEAD (+"-dirty")
-#       FOUNTAINER_BUILD_PROFILE "production" bei env esp32s3_prod, sonst "dev"
+#       FOUNTAINER_BUILD_PROFILE "production" for env esp32s3_prod, else "dev"
 #
-# Nur main.c inkludiert build_info_gen.h — der erzwungene Recompile bleibt
-# billig. Beide Dateien sind git-ignoriert.
+# Only main.c includes build_info_gen.h — the forced recompile stays cheap.
+# Both files are git-ignored.
 #
 # Usage:
 #   PlatformIO:  extra_scripts = pre:tools/gen_build_info.py
@@ -40,8 +40,8 @@ except NameError:
 
 
 def git_sha(root: Path) -> str:
-    """Kurzer Commit-Hash von root, mit '-dirty' bei uncommitteten Aenderungen;
-    'nogit', wenn git fehlt oder root kein Repository ist."""
+    """Short commit hash of root, with '-dirty' for uncommitted changes;
+    'nogit' when git is missing or root is not a repository."""
     try:
         sha = subprocess.run(["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
                              capture_output=True, text=True, check=True).stdout.strip()
@@ -53,7 +53,7 @@ def git_sha(root: Path) -> str:
 
 
 def write_if_changed(path: Path, content: str) -> None:
-    """Nur bei geaendertem Inhalt schreiben (mtime bleibt sonst stehen)."""
+    """Write only when the content changed (otherwise the mtime is kept)."""
     if path.exists() and path.read_text() == content:
         return
     path.write_text(content)

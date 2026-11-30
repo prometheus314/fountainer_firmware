@@ -429,7 +429,7 @@ static bool can_send_cb(void *arg, const co_frame_t *f)
 
 /* pdo_defaults — install the default TPDO1..4 / RPDO1 mappings.
  *
- * Default process data (DOKU/CANopen.md §PDO). A master may remap via
+ * Default process data (docs/CANopen.md §PDO). A master may remap via
  * 0x1800../0x1A00.. — the defaults return on every reset communication.
  * TPDO1 (200 ms inhibit / 1 s event): pressure, state, relay, fault;
  * TPDO2: filtered pressure + slope; TPDO3: uptime + run time; TPDO4: chip
@@ -722,7 +722,7 @@ static void housekeeping(uint32_t ulNow)
  * ------------------------------------------------------------------------- */
 /* canopen_init — boot-time setup; never fatal (see canopen_task.h).
  *
- * No transceiver (hal_can_available false, devkit): Can_State=0 and return
+ * No transceiver (hal_can_available false): Can_State=0 and return
  * true — the cycle becomes a no-op. Otherwise subscribe the pump fault
  * events, snapshot Can_*, and start the driver+core if Can_Enabled (a failed
  * start is logged; housekeeping retries every second).

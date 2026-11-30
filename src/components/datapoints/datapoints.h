@@ -240,9 +240,9 @@ bool dp_write_batch(const cJSON *dp_in, cJSON *errors_out, bool *pbPersisted);
 /* Build a periodic dp_report body: all VOLATILE (measurement/status) points.
  * Resets the on-change baseline. Returns the count. */
 int dp_report_full(cJSON *dp_out);
-/* Wie dp_report_full, aber OHNE Reset der On-Change-Baseline — fuer lokale
- * Wartungs-Sessions (firmware_server.md), damit die Cloud-Deltas intakt
- * bleiben. */
+/* Like dp_report_full, but WITHOUT resetting the on-change baseline - for
+ * local maintenance sessions (firmware_server.md), so the cloud deltas stay
+ * intact. */
 int dp_report_full_noreset(cJSON *dp_out);
 
 /* Build an on-change dp_report body: VOLATILE points that are discrete and

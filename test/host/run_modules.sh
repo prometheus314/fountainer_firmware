@@ -2,25 +2,25 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
 #
-# Host-Modultests — gcc, ohne ESP-IDF:
-#   test_pump_scenarios  Druckszenarien (src/selftest/pump_scenarios.c) gegen
-#                        pump_manager.c mit Firmware-Defaults; dieselben
-#                        Szenarien laufen im On-Target-Selbsttest.
-#   test_command         command.c: Protokoll-Mapping + Ausfuehrung (Stubs).
-#   test_network_config  network_config.c gegen echte Datenpunkte + cJSON,
-#                        NVS/Zeit/Event/Reboot-Mocks, Trial-Automat.
-#   test_pump_task       pump_task.c + pump_manager.c + datapoints.c mit
-#                        steuerbarer HAL: Override, Sprungfilter, Debounce,
-#                        Kommando-/Ack-Datenpunkte, Relais-Fehler, Alerts.
-# Alle Stubs liegen in test/host/stubs_common.c (+ stubs_pump.c), die Mocks
-# in test/host/mocks/. Pruefmakro: src/selftest/tcheck.h.
+# Host module tests — gcc, without ESP-IDF:
+#   test_pump_scenarios  pressure scenarios (src/selftest/pump_scenarios.c)
+#                        against pump_manager.c with the firmware defaults;
+#                        the same scenarios run in the on-target selftest.
+#   test_command         command.c: protocol mapping + execution (stubs).
+#   test_network_config  network_config.c against real datapoints + cJSON,
+#                        NVS/time/event/reboot mocks, trial state machine.
+#   test_pump_task       pump_task.c + pump_manager.c + datapoints.c with a
+#                        controllable HAL: override, jump filter, debounce,
+#                        command/ack datapoints, relay failure, alerts.
+# All stubs live in test/host/stubs_common.c (+ stubs_pump.c), the mocks
+# in test/host/mocks/. Check macro: src/selftest/tcheck.h.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ESP="$(cd "$HERE/../.." && pwd)"
 OUTDIR="${FOUNTAINER_BUILD_DIR:-$HOME/.cache/fountainer_build}/fw_host"
 mkdir -p "$OUTDIR"
 
-# cJSON wie in run_datapoints.sh
+# cJSON as in run_datapoints.sh
 CJSON_INC=(); CJSON_SRC=(); CJSON_LINK=()
 if [ -f /usr/include/cjson/cJSON.h ]; then
     CJSON_INC=(-I/usr/include/cjson); CJSON_LINK=(-lcjson)
@@ -30,7 +30,7 @@ else
     for d in "$PIO_PKGS"/framework-espidf*/components/json/cJSON; do
         [ -f "$d/cJSON.c" ] && CJDIR="$d" && break
     done
-    [ -n "$CJDIR" ] || { echo "FEHLER: cJSON-Quelle nicht gefunden (IDF 5.5.x installiert?)" >&2; exit 1; }
+    [ -n "$CJDIR" ] || { echo "ERROR: cJSON source not found (IDF 5.5.x installed?)" >&2; exit 1; }
     CJSON_INC=(-I"$CJDIR"); CJSON_SRC=("$CJDIR/cJSON.c")
 fi
 

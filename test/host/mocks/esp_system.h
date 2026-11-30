@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock: konstanter freier Heap. */
+ * Host-test mock: constant free heap. */
 #pragma once
 #include <stdint.h>
 

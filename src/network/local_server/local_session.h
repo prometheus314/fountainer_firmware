@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * local_session — Session-Slots des lokalen WSS-Servers
- * (firmware_server.md §13-§14, §28, §56). Statisch allokiert; die Anzahl
- * ist der harte RAM-Poller (Umsetzungsplan: Start mit 2, 5 erst nach
- * Messkampagne).
+ * local_session — session slots of the local WSS server
+ * (firmware_server.md §13-§14, §28, §56). Statically allocated; the count
+ * is the hard RAM limiter (start with 2, 5 only after a measurement
+ * campaign).
  */
 #pragma once
 
@@ -14,18 +14,19 @@
 #include "fp_session.h"
 #include "local_rate_limit.h"
 
-/* Gleichzeitige lokale Wartungs-Sessions. Default 1: ein Wartungsinterface
- * bedient in der Praxis einen Client; das haelt RAM frei (~18 KB je Session
- * mit MBEDTLS_DYNAMIC_BUFFER) und schliesst zwei gleichzeitige LOKALE
- * Schreiber kategorisch aus. Ueber -DLOCAL_SERVER_MAX_CLIENTS=<n> (1..5) zur
- * Build-Zeit hochsetzbar (M1: RAM ist der Engpass; >2 vor Release messen).
- * ACHTUNG bei 1: haengt ein Client half-open, ist das Geraet bis zum
- * Idle-Timeout (LOCAL_IDLE_TIMEOUT_US, 5 min) lokal nicht erreichbar. */
+/* Concurrent local maintenance sessions. Default 1: a maintenance interface
+ * serves one client in practice; this keeps RAM free (~18 KB per session
+ * with MBEDTLS_DYNAMIC_BUFFER) and categorically rules out two concurrent
+ * LOCAL writers. Can be raised at build time via
+ * -DLOCAL_SERVER_MAX_CLIENTS=<n> (1..5) (M1: RAM is the bottleneck; measure
+ * >2 before a release). CAUTION with 1: if a client hangs half-open, the
+ * device is locally unreachable until the idle timeout
+ * (LOCAL_IDLE_TIMEOUT_US, 5 min). */
 #ifndef LOCAL_SERVER_MAX_CLIENTS
 #define LOCAL_SERVER_MAX_CLIENTS 1
 #endif
 #if (LOCAL_SERVER_MAX_CLIENTS < 1) || (LOCAL_SERVER_MAX_CLIENTS > 5)
-#error "LOCAL_SERVER_MAX_CLIENTS muss zwischen 1 und 5 liegen (RAM/Handshake)."
+#error "LOCAL_SERVER_MAX_CLIENTS must be between 1 and 5 (RAM/handshake)."
 #endif
 
 /* Slot life cycle: FREE -> CONNECTED (ws_handler, httpd task) -> RUNNING
@@ -33,8 +34,8 @@
  * task) -> FREE (session_cleanup, worker task). */
 typedef enum {
     LOCAL_SESSION_FREE = 0,
-    LOCAL_SESSION_CONNECTED,      /* WS offen, Fountain-hello unterwegs   */
-    LOCAL_SESSION_RUNNING,        /* Fountain-Session running (ota_none)  */
+    LOCAL_SESSION_CONNECTED,      /* WS open, Fountain hello in flight    */
+    LOCAL_SESSION_RUNNING,        /* Fountain session running (ota_none)  */
     LOCAL_SESSION_CLOSING,
 } local_session_state_t;
 
@@ -51,14 +52,14 @@ typedef enum {
  *   json_strikes      invalid JSON frames so far (3 -> close) */
 typedef struct {
     bool     active;
-    uint32_t connection_id;       /* Generation — entwertet alte Deskriptoren */
+    uint32_t connection_id;       /* generation — invalidates old descriptors */
     int      sockfd;
     local_session_state_t state;
     int64_t  last_activity_us;
 
-    fp_session_t       protocol;  /* eigener Fountain-State (AP5)          */
+    fp_session_t       protocol;  /* own Fountain state                    */
     local_rate_limit_t rate;
 
-    uint8_t  json_strikes;        /* ungueltige Nachrichten (§33)          */
+    uint8_t  json_strikes;        /* invalid messages (§33)                */
 } local_session_t;
 

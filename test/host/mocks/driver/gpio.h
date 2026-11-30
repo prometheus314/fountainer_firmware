@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock: gpio_num_t fuer hal.h (nur der Typ, keine Treiber). */
+ * Host-test mock: gpio_num_t for hal.h (type only, no drivers). */
 #pragma once
 typedef int gpio_num_t;
 #define GPIO_NUM_NC  (-1)

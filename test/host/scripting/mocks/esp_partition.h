@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock fuer esp_partition: EINE 64-kB-Datenpartition im RAM mit
- * NOR-Semantik (erase -> 0xFF, write kann nur Bits loeschen, Erase nur
- * sektorweise 4096), abschaltbar (present = 0 -> NVS-Stufe) und mit
- * Fehlerinjektion fuer Write/Erase. */
+ * Host-test mock for esp_partition: ONE 64 kB data partition in RAM with
+ * NOR semantics (erase -> 0xFF, write can only clear bits, erase only in
+ * 4096-byte sectors), can be switched off (present = 0 -> NVS tier) and
+ * has fault injection for write/erase. */
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -24,11 +24,11 @@ typedef struct {
     int             present;
     esp_partition_t part;
     uint8_t         flash[PART_MOCK_SIZE];
-    int             fail_write, fail_erase;    /* >0: so viele Aufrufe schlagen fehl */
+    int             fail_write, fail_erase;    /* >0: that many calls fail */
     int             write_calls, erase_calls, read_calls;
 } part_mock_t;
 
-extern part_mock_t g_part_mock;              /* definiert in mocks_scripting.c */
+extern part_mock_t g_part_mock;              /* defined in mocks_scripting.c */
 
 static inline void part_mock_reset(int present)
 {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Mock-Zustaende + Stubs der Scripting-Host-Tests: NVS, Uhr, Logging-Senke,
- * multi_heap (budgetierter malloc fuer die Duktape-Arena). */
+ * Mock state + stubs of the scripting host tests: NVS, clock, logging sink,
+ * multi_heap (budgeted malloc for the Duktape arena). */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,7 +13,7 @@
 #include "multi_heap.h"
 
 nvs_mock_t  g_nvs_mock;
-part_mock_t g_part_mock;                 /* present = 0 -> NVS-Stufe */
+part_mock_t g_part_mock;                 /* present = 0 -> NVS tier */
 int64_t    g_mock_time_us;
 int64_t    g_mock_time_step_us;
 
@@ -23,7 +23,7 @@ int64_t esp_timer_get_time(void)
     return g_mock_time_us;
 }
 
-/* Logging-Senke: zaehlt Emits und merkt sich das letzte Ereignis. */
+/* Logging sink: counts emits and remembers the last event. */
 int      g_log_emit_calls;
 uint16_t g_log_last_ev;
 uint8_t  g_log_last_lvl;
@@ -41,8 +41,8 @@ bool logging_emit(log_level_t l, uint8_t mod, uint16_t ev, const int32_t *args,
     return true;
 }
 
-/* ---- multi_heap-Mock: Budget = registrierte Groesse, 16-Byte-Header mit
- *      der Nutzgroesse vor jedem Block. */
+/* ---- multi_heap mock: budget = registered size, 16-byte header holding
+ *      the payload size in front of every block. */
 struct mh_mock g_mh_mock;
 #define MH_HDR 16u
 

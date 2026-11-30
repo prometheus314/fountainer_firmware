@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock (scripting): steuerbare Uhr, die bei JEDEM Ablesen um
- * g_mock_time_step_us weiterlaeuft — damit laesst sich der Exec-Timeout der
- * Engine (Duktape fragt die Uhr aus dem Interrupt-Zaehler heraus ab) mit
- * einer Endlosschleife provozieren. Schritt 0 = stehende Uhr. */
+ * Host-test mock (scripting): controllable clock that advances by
+ * g_mock_time_step_us on EVERY read - this lets an endless loop trigger the
+ * engine's exec timeout (Duktape polls the clock from its interrupt
+ * counter). Step 0 = clock stands still. */
 #pragma once
 #include <stdint.h>
 extern int64_t g_mock_time_us;

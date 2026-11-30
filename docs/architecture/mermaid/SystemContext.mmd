@@ -1,0 +1,34 @@
+graph LR
+  linkStyle default fill:#ffffff
+
+  subgraph diagram ["System Context View: Fountainer device"]
+    style diagram fill:#ffffff,stroke:#ffffff
+
+    1["<div style='font-weight: bold'>Operator</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Monitors and controls the<br />pump through the server;<br />maintains scripts through the<br />local web UI.</div>"]
+    style 1 fill:#08427b,stroke:#052e56,color:#ffffff
+    2["<div style='font-weight: bold'>Service technician</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>On-site diagnostics and<br />maintenance (USB, local<br />maintenance access).</div>"]
+    style 2 fill:#08427b,stroke:#052e56,color:#ffffff
+    3["<div style='font-weight: bold'>Fountainer server</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Device server (cloud):<br />protocol v2.2, telemetry,<br />control, logs, OTA images.</div>"]
+    style 3 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    4["<div style='font-weight: bold'>Maintenance client</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Local session<br />(local_maintenance_client.py)<br />on the same network as the<br />device.</div>"]
+    style 4 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    5["<div style='font-weight: bold'>Pump</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Well pump, switched by a<br />solid-state relay.</div>"]
+    style 5 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
+    6["<div style='font-weight: bold'>Pressure sensor</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>0.5-4.5 V pressure sensor on<br />the ADS1115 (I2C).</div>"]
+    style 6 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
+    7["<div style='font-weight: bold'>CANopen master</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Optional CANopen master on<br />the CAN bus (TWAI).</div>"]
+    style 7 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
+    8["<div style='font-weight: bold'>Fountainer device</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>ESP32-S3 with firmware:<br />pressure-regulated pump<br />control with remote<br />maintenance.</div>"]
+    style 8 fill:#1168bd,stroke:#0b4884,color:#ffffff
+
+    1-. "<div>Monitors and controls</div><div style='font-size: 70%'>[Admin web]</div>" .->3
+    1-. "<div>Maintains scripts</div><div style='font-size: 70%'>[HTTP :80]</div>" .->8
+    2-. "<div>Uses</div><div style='font-size: 70%'></div>" .->4
+    2-. "<div>Flashes, reads console</div><div style='font-size: 70%'>[USB]</div>" .->8
+    8-. "<div>Connects, telemetry, logs,<br />OTA</div><div style='font-size: 70%'>[WSS :8443 (mTLS + HMAC), HTTPS]</div>" .->3
+    4-. "<div>Local session</div><div style='font-size: 70%'>[WSS :4443 (mTLS + HMAC)]</div>" .->8
+    8-. "<div>Switches</div><div style='font-size: 70%'>[SSR]</div>" .->5
+    8-. "<div>Reads</div><div style='font-size: 70%'>[I2C/ADS1115]</div>" .->6
+    7-. "<div>Reads/writes datapoints</div><div style='font-size: 70%'>[CANopen (SDO/PDO)]</div>" .->8
+
+  end

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
-"""verify_device.py — Produktionspruefung nach dem Flashen
-(serienfertigung.md §22): liest das Boot-Log ueber USB-Serial und prueft die
-FACTORY-ID-Zeile gegen Produktionsdatensatz + Release-Manifest.
+"""verify_device.py — production check after flashing
+(series_production.md §22): reads the boot log via USB serial and checks the
+FACTORY-ID line against the production record + release manifest.
 
-    python3 tools/verify_device.py --serial FNT-000001 --port /dev/ttyACM0 \
+    python3 tools/verify_device.py --serial FNT-000001 --port /dev/ttyUSB0 \
         [--timeout 120] [--expect-connect]
 
-Prueft: Serial/device_id/HW/FW/Build-Version, Identitaetsquelle MUSS
-"factory" sein, kein Boot-Loop (>3 Resets => FAIL), optional die
-Server-Session ("protocol ready"). Ergebnis: Status passed/failed,
-verify_report.json im dist-Geraeteverzeichnis, Zeile in production.log.
+Checks: serial/device_id/HW/FW/build version, the identity source MUST be
+"factory", no boot loop (>3 resets => FAIL), optionally the server session
+("protocol ready"). Result: status passed/failed, verify_report.json in the
+dist device directory, a line in production.log.
 """
 import argparse
 import datetime
@@ -21,7 +21,7 @@ import sys
 import time
 from pathlib import Path
 
-import serial  # pyserial (in der PlatformIO-penv vorhanden)
+import serial  # pyserial (present in the PlatformIO penv)
 
 FW_ROOT = Path(__file__).resolve().parent.parent
 DEVICES_JSON = FW_ROOT / "production" / "devices.json"
@@ -34,7 +34,7 @@ READY_MARKER = "protocol ready (negotiated, running)"
 
 
 def reset_device(port: serial.Serial):
-    """Klassische esptool-Reset-Sequenz (USB-Serial-JTAG: EN via RTS)."""
+    """Classic esptool reset sequence (EN via RTS)."""
     port.dtr = False
     port.rts = True
     time.sleep(0.1)
@@ -42,7 +42,7 @@ def reset_device(port: serial.Serial):
 
 
 def update_status(serial_label: str, status: str):
-    """Fertigungsstatus in production/devices.json setzen (atomar); liefert den Datensatz."""
+    """Set the manufacturing status in production/devices.json (atomically); returns the record."""
     with open(DEVICES_JSON) as f:
         db = json.load(f)
     rec = next(d for d in db["devices"] if d["serial"] == serial_label)
@@ -56,14 +56,14 @@ def update_status(serial_label: str, status: str):
 
 
 def main():
-    """Boot-Log pruefen, Status setzen, Bericht und Logzeile schreiben; Exit 0 = PASS."""
+    """Check the boot log, set the status, write report and log line; exit 0 = PASS."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--serial", required=True)
     ap.add_argument("--port", required=True)
     ap.add_argument("--version", default=None)
     ap.add_argument("--timeout", type=int, default=120)
     ap.add_argument("--expect-connect", action="store_true",
-                    help="zusaetzlich auf die Server-Session warten")
+                    help="also wait for the server session")
     args = ap.parse_args()
 
     version = args.version or (FW_ROOT / "version.txt").read_text().strip()
@@ -74,7 +74,7 @@ def main():
         db = json.load(f)
     rec = next((d for d in db["devices"] if d["serial"] == args.serial), None)
     if rec is None:
-        sys.exit(f"FEHLER: {args.serial} nicht in {DEVICES_JSON}")
+        sys.exit(f"ERROR: {args.serial} not in {DEVICES_JSON}")
 
     expected = {
         "serial": f"{int(rec['serial_u64'], 16):016X}",
@@ -109,7 +109,7 @@ def main():
                 got = dict(zip(("serial", "device_id", "hw", "fw", "build", "src"),
                                m.groups()))
                 for k, want in expected.items():
-                    checks[k] = "OK" if got[k] == want else f"FAIL (ist {got[k]!r}, soll {want!r})"
+                    checks[k] = "OK" if got[k] == want else f"FAIL (got {got[k]!r}, expected {want!r})"
                 if not args.expect_connect:
                     break
             if args.expect_connect and READY_MARKER in line:
@@ -118,9 +118,9 @@ def main():
                 break
         else:
             if "serial" not in checks:
-                checks["factory_id"] = "FAIL (FACTORY-ID-Zeile nicht gesehen)"
+                checks["factory_id"] = "FAIL (FACTORY-ID line not seen)"
             if args.expect_connect and not connected:
-                checks["session"] = "FAIL (keine Server-Session im Zeitfenster)"
+                checks["session"] = "FAIL (no server session within the time window)"
 
     checks.setdefault("boot_loop", "OK" if resets <= 3 else f"FAIL ({resets})")
     if args.expect_connect:

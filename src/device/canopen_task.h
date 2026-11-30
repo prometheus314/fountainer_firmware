@@ -5,7 +5,7 @@
 /* =============================================================
  * canopen_task — IDF binding of the CANopen slave core
  * (src/components/canopen/co_core) to this board and its
- * datapoint catalog (DOKU/CANopen.md).
+ * datapoint catalog (docs/CANopen.md).
  *
  * Owns the TWAI driver (HW2.x: TX IO5, RX IO4, TJA1051T/3
  * standby IO21 via hal) and runs the protocol under the
@@ -26,7 +26,7 @@
  * cross-field constraints, NVS persist, Network_Save/
  * Log_Command interception). Passwords are write-only on CAN.
  *
- * Boards without transceiver (devkit): canopen_init() succeeds,
+ * Pin map without transceiver (GPIO_NUM_NC): canopen_init() succeeds,
  * Can_State stays 0 and the cycle is a no-op.
  * ============================================================= */
 #include <stdbool.h>

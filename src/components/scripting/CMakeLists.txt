@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
-# Scripting (DOKU/Scripting.md): script store (NVS-blob tier), command/state
+# Scripting (docs/Scripting.md): script store (NVS-blob tier), command/state
 # logic behind Script_Command, and the JavaScript engine — vendored Duktape
 # 2.7.0 (duktape/, MIT; regenerated only via tools/vendor_duktape.sh) on a
 # static multi_heap arena, driven by its own FreeRTOS task (script_runner).

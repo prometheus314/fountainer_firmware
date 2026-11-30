@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
-## Managed Components (ESP-IDF Component Manager).
-## esp_websocket_client ist ab ESP-IDF 5.x kein Core-Bundle mehr, sondern
-## wird aus der Registry geladen (genutzt von task_com fuer die Server-Kommunikation).
+## Managed components (ESP-IDF Component Manager).
+## Since ESP-IDF 5.x esp_websocket_client is no longer bundled with the core;
+## it is fetched from the registry (used by task_com for server communication).
 dependencies:
   idf:
     version: ">=5.0"

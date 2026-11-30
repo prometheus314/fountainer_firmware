@@ -1,53 +1,53 @@
-# clientside_protocol — ESP32-S3 Client-Framework (Fountain v2.2)
+# clientside_protocol — ESP32-S3 client framework (Fountain v2.2)
 
-Wiederverwendbare **ESP-IDF-Komponente**: WLAN-WebSocket-Client für das Fountain v2.2
-Protokoll mit TLS (CA-Pinning), Bearer-Token, HMAC-Nachrichten-Authentisierung
-(scope=`control`), Datenpunkt-Reports und Kommando-Dispatch — als FreeRTOS-Task.
+Reusable **ESP-IDF component**: Wi-Fi WebSocket client for the Fountain v2.2
+protocol with TLS (CA pinning), bearer token, HMAC message authentication
+(scope=`control`), datapoint reports and command dispatch — as a FreeRTOS task.
 
-Self-contained: die Anbindung an Anwendung/`data_store`/`command` erfolgt über
-**Callbacks**, nicht über harte Abhängigkeiten.
+Self-contained: the application/`data_store`/`command` are attached through
+**callbacks**, not through hard dependencies.
 
-## Module
+## Modules
 
-| Datei | Aufgabe | Host-testbar |
-|-------|---------|:------------:|
-| `fountain_msgs.{h,c}` *(generiert)* | Message-Layer (Build/Parse, Meta) | ✓ |
-| `fp_auth.{h,c}` | kanonischer Körper, HMAC-SHA256 (mbedTLS), sign/verify, Anti-Replay | ✓ |
-| `fp_envelope.{h,c}` | Body ↔ vollständige Wire-Nachricht | ✓ |
-| `fp_session.{h,c}` | Handshake/Aushandlung, Auth, Dispatch, Antworten | ✓ |
-| `fp_ws.{h,c}` | `esp_websocket_client`-Wrapper (wss, CA, Bearer) | ✓ (mit Mocks) |
-| `fp_task.c` | FreeRTOS-Task, Timer, `fountain_proto_start()` (API in `fountain_proto.h`) | ✓ (mit Mocks) |
+| File | Purpose | Host-testable |
+|------|---------|:-------------:|
+| `fountain_msgs.{h,c}` *(generated)* | message layer (build/parse, meta) | ✓ |
+| `fp_auth.{h,c}` | canonical body, HMAC-SHA256 (mbedTLS), sign/verify, anti-replay | ✓ |
+| `fp_envelope.{h,c}` | body ↔ complete wire message | ✓ |
+| `fp_session.{h,c}` | handshake/negotiation, auth, dispatch, replies | ✓ |
+| `fp_ws.{h,c}` | `esp_websocket_client` wrapper (wss, CA, bearer) | ✓ (with mocks) |
+| `fp_task.c` | FreeRTOS task, timers, `fountain_proto_start()` (API in `fountain_proto.h`) | ✓ (with mocks) |
 
-Der Message-Layer wird aus `fountain_proto_schema/schema.py` generiert
-(`python3 generate.py`) — nicht von Hand editieren.
+The message layer is generated from `fountain_proto_schema/schema.py`
+(`python3 generate.py`) — do not edit it by hand.
 
-## Einbinden (ESP-IDF)
+## Integration (ESP-IDF)
 
-Komponente ins Projekt legen (z.B. als `components/clientside_protocol`). Der
-Component-Manager zieht `esp_websocket_client` (siehe `idf_component.yml`).
-`json` (cJSON) und `mbedtls` sind Teil von ESP-IDF.
+Put the component into the project (e.g. as `components/clientside_protocol`). The
+component manager pulls in `esp_websocket_client` (see `idf_component.yml`).
+`json` (cJSON) and `mbedtls` are part of ESP-IDF.
 
-## Verwendung
+## Usage
 
 ```c
 #include "fountain_proto.h"
 
 static void fill_snapshot(cJSON *dp, const cJSON *names, void *u) {
-    cJSON_AddNumberToObject(dp, "Fon_Current_Pressure", aktueller_druck());
-    cJSON_AddNumberToObject(dp, "Fon_Current_State", aktueller_state());
-    /* ... oder generisch aus data_store: dp_report_full(dp) ... */
+    cJSON_AddNumberToObject(dp, "Fon_Current_Pressure", current_pressure());
+    cJSON_AddNumberToObject(dp, "Fon_Current_State", current_state());
+    /* ... or generically from data_store: dp_report_full(dp) ... */
 }
 static void on_command(const cJSON *m, cJSON *res, void *u) {
-    /* command auf data_store/command-Modul mappen, dann: */
+    /* map the command to the data_store/command module, then: */
     cJSON_AddStringToObject(res, "status", "applied");
 }
 static void on_dp_write(const cJSON *dp, cJSON *res, void *u) {
-    /* z.B. dp_write_batch(dp, errors) aufrufen */
+    /* e.g. call dp_write_batch(dp, errors) */
     cJSON_AddStringToObject(res, "status", "applied");
 }
 
 void app_start_proto(void) {
-    static const uint8_t key[32] = { /* aus NVS/eFuse */ };
+    static const uint8_t key[32] = { /* from NVS/eFuse */ };
     static fp_config_t cfg = {
         .server_host = "server.example.com", .server_port = 443, .server_path = "/ws",
         .ca_pem = SERVER_CA_PEM,
@@ -59,21 +59,21 @@ void app_start_proto(void) {
         .fill_snapshot = fill_snapshot, .on_command = on_command,
         .on_dp_write = on_dp_write,
     };
-    fountain_proto_start(&cfg);   /* WLAN muss separat aufgebaut sein */
+    fountain_proto_start(&cfg);   /* Wi-Fi must be brought up separately */
 }
 ```
 
-Proaktiver Alert: `fountain_proto_alert_send("dry_run", "fault", "Fon_Current_Pressure", 0.05, 0.1, "…")`.
+Proactive alert: `fountain_proto_alert_send("dry_run", "fault", "Fon_Current_Pressure", 0.05, 0.1, "…")`.
 
-## Anbindung an das bestehende Framework
+## Connecting to the existing framework
 
-- **Datenpunkte:** `fill_snapshot` mit `dp_report_full()`/`dp_read_into()` aus
-  `datapoint_organisation/datapoints.h` füllen; `on_dp_write` ruft `dp_write_batch()`.
-- **Kommandos:** `on_command` mappt auf `command_protocol_map()` + `command_execute()`.
-- **WLAN:** über das vorhandene `wlan_com` herstellen; danach `fountain_proto_start()`.
+- **Datapoints:** fill `fill_snapshot` with `dp_report_full()`/`dp_read_into()` from
+  `datapoint_organisation/datapoints.h`; `on_dp_write` calls `dp_write_batch()`.
+- **Commands:** `on_command` maps to `command_protocol_map()` + `command_execute()`.
+- **Wi-Fi:** bring it up through the existing `wlan_com`; then call `fountain_proto_start()`.
 
-## Auth & Tests
+## Auth & tests
 
-HMAC-Berechnung: `fountain_proto_schema/AUTH-CONTRACT.md` (goldener Vektor). Die
-Host-Tests (neun Schritte, auch Negativpfade, Speichermangel und `fp_ws`/`fp_task`
-gegen Mocks) laufen mit `test/host/run_host_tests.sh` — siehe `test/host/README.md`.
+HMAC computation: `fountain_proto_schema/AUTH-CONTRACT.md` (golden vector). The
+host tests (nine steps, including negative paths, out-of-memory and `fp_ws`/`fp_task`
+against mocks) run with `test/host/run_host_tests.sh` — see `test/host/README.md`.

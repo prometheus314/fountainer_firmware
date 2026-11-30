@@ -59,14 +59,14 @@ bool command_protocol_map(const char *pstrCmd, const char *pstrTarget,
         else if (pstrTarget && !strcmp(pstrTarget, "Off"))    *pstOut = (command_t){CMD_RELAY_OFF, 0};
         else if (pstrTarget && !strcmp(pstrTarget, "Auto"))   *pstOut = (command_t){CMD_AUTO, 0};
         else if (pstrTarget && !strcmp(pstrTarget, "Manual")) *pstOut = (command_t){CMD_MANUAL, 0};
-        else { logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG, "set_state: unbekannter target_state: %s",
+        else { logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG, "set_state: unknown target_state: %s",
                        pstrTarget ? pstrTarget : "(missing)"); return false; }
     }
     else if (!strcmp(pstrCmd, "turn_on_duration")) *pstOut = (command_t){CMD_RELAY_ON_DURATION, ulSteps};
     else if (!strcmp(pstrCmd, "restart"))          *pstOut = (command_t){CMD_RESTART, 0};
     else if (!strcmp(pstrCmd, "reboot"))           *pstOut = (command_t){CMD_REBOOT, 0};
     else if (!strcmp(pstrCmd, "wd_fault"))         *pstOut = (command_t){CMD_WD_FAULT, ulSteps};
-    else { logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG, "unbekanntes Kommando: %s", pstrCmd); return false; }
+    else { logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG, "unknown command: %s", pstrCmd); return false; }
     return true;
 }
 

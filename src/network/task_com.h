@@ -46,12 +46,12 @@ const char *task_com_tls_ca_get(void);
 const char *task_com_tls_client_cert_get(void);
 const char *task_com_tls_client_key_get(void);
 
-/* Gemeinsame Anwendungslogik fuer dp_write/command/log_read — OHNE
- * power_mgmt_activity_note und ohne Cloud-Session-Zustand. Damit nutzt die
- * lokale Wartungs-Session (local_protocol.c) exakt dieselbe Semantik wie die
- * Cloud (identischer Funktionsumfang), ohne den Read-only-Isolationsvertrag
- * (kein Wachhalten, keine Cloud-Events, keine On-Change-Baseline) zu brechen.
- * Signaturen der letzten beiden = fp_config-Callbacks (direkt verdrahtbar). */
+/* Shared application logic for dp_write/command/log_read — WITHOUT
+ * power_mgmt_activity_note and without cloud session state. The local
+ * maintenance session (local_protocol.c) thus uses exactly the same semantics
+ * as the cloud (identical feature set) without breaking the isolation
+ * contract (no keep-awake, no cloud events, no on-change baseline).
+ * Signatures of the last two = fp_config callbacks (can be wired directly). */
 /* Apply a VERIFIED dp_write batch (dp = the "dp" object): atomic dp_write_batch
  * plus the command points Network_Save (executed after the batch) and
  * Log_Command. Fills result_out: status applied/rejected, errors, readback,

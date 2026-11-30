@@ -31,7 +31,7 @@
         "created": "2026-08-13",
         "firmware_version": "4.34.0",
         "build_version": 1786653331024,
-        "note": "2026-08-17: Hardware auf FNT-000002/esp32-441bf6cef784 umprovisioniert (device_id-Schema des Bestandsgeraets)"
+        "note": "2026-08-17: hardware re-provisioned as FNT-000002/esp32-441bf6cef784 (device_id scheme of the devices already in the field)"
       }
     },
     {
@@ -82,7 +82,7 @@
         "created": "2026-09-20",
         "firmware_version": "4.40.2",
         "build_version": 1794067155591,
-        "note": "2026-09-20: remote geflasht+verifiziert via pi001 (192.168.1.81, /dev/ttyUSB0) — Board-Erratum DTR/RTS vertauscht, esptool.cfg-custom_reset noetig (siehe fountainer_hw_24v esptool.cfg). Checks: FACTORY-ID ok, kein Boot-Loop, Server-Session ok. 2026-09-21: OTA 4.39.4->4.39.5 ueber den Server verifiziert (signiert, sha256 ok, ~9 s). 2026-09-22: 4.40.0 (CANopen-Slave) per USB via pi001 geflasht; Boot ok, Node 3 @ 250 kbit/s, Can_* im Server sichtbar; No-ACK-Selbsttest gruen (Transceiver ok), Pi-HAT (MCP2515) sieht aber keine Frames -> Busverdrahtung J3<->HAT/Terminierung offen. 2026-09-22 abends: Ursache 24 V auf +5V_VCC = LT1934 (IC2) durch Hot-Plug-Ueberschwingen durchlegiert, IC4 (TJA1051) dadurch zerstoert; IC2+IC4 getauscht, Betrieb mit 20 V; CANopen end-to-end verifiziert (Heartbeat, SDO, PDO, Master fcm auf pi001). 2026-09-23: Fon_Pump_Command + Can_Master_*-DPs, ereignisgesteuerter RX (SDO 1,9 ms statt 10 ms); Funktions- und Stresstests (>26k SDO, 0 Fehler) bestanden. 2026-11-07: 4.40.2 per USB via pi002 (/dev/ttyUSB0, CP2102N, esptool 4.13 mit esptool.cfg-custom_reset) geflasht: Bootloader/Partitionstabelle/otadata/App, factory+NVS unveraendert; FACTORY-ID ok (src=factory). Server per Wartungsport 4443 von 192.168.1.12 auf pi002.lab.melowsyne.com:8443 umgestellt (Network_Save=4; 1. Trial rollte ohne Serverkontakt zurueck, 2. Trial bestaetigt, Backup=pi002, Trial_State 2). Kein Drucksensor angeschlossen -> Fon_Fault_Code 1 (SENSOR), 'pressure read failed' alle 200 ms."
+        "note": "2026-09-20: flashed+verified remotely via pi001 (192.168.1.81, /dev/ttyUSB0) — board erratum DTR/RTS swapped, esptool.cfg custom_reset required (see fountainer_hw_24v esptool.cfg). Checks: FACTORY-ID ok, no boot loop, server session ok. 2026-09-21: OTA 4.39.4->4.39.5 via the server verified (signed, sha256 ok, ~9 s). 2026-09-22: 4.40.0 (CANopen slave) flashed via USB through pi001; boot ok, node 3 @ 250 kbit/s, Can_* visible in the server; no-ACK self-test green (transceiver ok), but the Pi HAT (MCP2515) sees no frames -> bus wiring J3<->HAT/termination open. 2026-09-22 evening: cause was 24 V on +5V_VCC = LT1934 (IC2) shorted by hot-plug overshoot, which destroyed IC4 (TJA1051); IC2+IC4 replaced, operation at 20 V; CANopen verified end-to-end (heartbeat, SDO, PDO, master fcm on pi001). 2026-09-23: Fon_Pump_Command + Can_Master_* DPs, event-driven RX (SDO 1.9 ms instead of 10 ms); functional and stress tests (>26k SDO, 0 errors) passed. 2026-11-07: 4.40.2 flashed via USB through pi002 (/dev/ttyUSB0, CP2102N, esptool 4.13 with esptool.cfg custom_reset): bootloader/partition table/otadata/app, factory+NVS unchanged; FACTORY-ID ok (src=factory). Server switched via maintenance port 4443 from 192.168.1.12 to pi002.lab.melowsyne.com:8443 (Network_Save=4; 1st trial rolled back without server contact, 2nd trial confirmed, Backup=pi002, Trial_State 2). No pressure sensor connected -> Fon_Fault_Code 1 (SENSOR), 'pressure read failed' every 200 ms."
       }
     }
   ]

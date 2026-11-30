@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
-"""build_release.py — baut den gemeinsamen, signierten Release-Build
-(serienfertigung.md §15): ein firmware.bin fuer alle Geraete eines Releases.
+"""build_release.py — builds the common, signed release build
+(series_production.md §15): one firmware.bin for all devices of a release.
 
     python3 tools/build_release.py [--env esp32s3_prod] [--allow-dirty]
 
-Ergebnis: dist/<version>/release/{firmware.bin, bootloader.bin, partitions.bin,
+Result: dist/<version>/release/{firmware.bin, bootloader.bin, partitions.bin,
 ota_data_initial.bin, sha256.txt, build_manifest.json}.
 
-SCHUTZREGEL: schreibt AUSSCHLIESSLICH nach dist/ — niemals nach
-../fountainer_server/FIRMWARE_UPDATES (der Server bietet das globale "latest"
-JEDEM Geraet an; ein Test-Image dort ginge per OTA auf das Betriebsgeraet).
+PROTECTION RULE: writes ONLY to dist/ — never to
+../fountainer_server/FIRMWARE_UPDATES (the server offers the global "latest"
+to EVERY device; a test image there would go out via OTA to devices in service).
 """
 import argparse
 import hashlib
@@ -29,14 +29,14 @@ ESPSECURE = Path.home() / ".platformio" / "packages" / "tool-esptoolpy" / "espse
 
 
 def run(cmd, **kw):
-    """Kommando ausgeben und ausfuehren; ein Fehler bricht ab (CalledProcessError)."""
+    """Print and run the command; a failure aborts (CalledProcessError)."""
     print("+", " ".join(str(c) for c in cmd))
     return subprocess.run([str(c) for c in cmd], check=True, **kw)
 
 
 def pio_build_root() -> Path:
-    """Build-Wurzel von PlatformIO: PLATFORMIO_BUILD_DIR, sonst
-    <PLATFORMIO_WORKSPACE_DIR>/build, sonst .pio/build im Projekt (wie build.sh)."""
+    """PlatformIO build root: PLATFORMIO_BUILD_DIR, else
+    <PLATFORMIO_WORKSPACE_DIR>/build, else .pio/build in the project (as build.sh)."""
     if os.environ.get("PLATFORMIO_BUILD_DIR"):
         return Path(os.environ["PLATFORMIO_BUILD_DIR"])
     if os.environ.get("PLATFORMIO_WORKSPACE_DIR"):
@@ -45,14 +45,14 @@ def pio_build_root() -> Path:
 
 
 def embedded_version(bin_path: Path) -> str:
-    """esp_app_desc_t.version: 32 Bytes ab Offset 48 (0x30)."""
+    """esp_app_desc_t.version: 32 bytes from offset 48 (0x30)."""
     with open(bin_path, "rb") as f:
         f.seek(48)
         return f.read(32).rstrip(b"\0").decode(errors="replace")
 
 
 def sha256(path: Path) -> str:
-    """SHA-256 der Datei als Hex-String (blockweise gelesen)."""
+    """SHA-256 of the file as a hex string (read block by block)."""
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -61,28 +61,28 @@ def sha256(path: Path) -> str:
 
 
 def main():
-    """Release bauen, Version und Signatur pruefen, Artefakte nach dist/ kopieren."""
+    """Build the release, check version and signature, copy the artifacts to dist/."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--env", default="esp32s3_prod")
     ap.add_argument("--allow-dirty", action="store_true",
-                    help="Build trotz uncommitteter Aenderungen (wird im Manifest vermerkt)")
+                    help="build despite uncommitted changes (noted in the manifest)")
     args = ap.parse_args()
 
     version = (FW_ROOT / "version.txt").read_text().strip()
     if not version:
-        sys.exit("FEHLER: version.txt ist leer")
+        sys.exit("ERROR: version.txt is empty")
 
     dirty = subprocess.run(["git", "-C", str(FW_ROOT), "status", "--porcelain"],
                            capture_output=True, text=True).stdout.strip()
     if dirty and not args.allow_dirty:
-        sys.exit("FEHLER: Working tree enthaelt uncommittete Aenderungen.\n"
-                 "Produktions-Build abgebrochen (--allow-dirty zum Erzwingen).")
+        sys.exit("ERROR: working tree contains uncommitted changes.\n"
+                 "Production build aborted (--allow-dirty to force).")
     git_sha = subprocess.run(["git", "-C", str(FW_ROOT), "rev-parse", "--short", "HEAD"],
                              capture_output=True, text=True).stdout.strip() or "nogit"
     if dirty:
         git_sha += "-dirty"
 
-    # Build-Version EINMAL pro Release pinnen (§4): alle Geraete identisch.
+    # Pin the build version ONCE per release (§4): identical for all devices.
     build_version = int(time.time() * 1000)
     env = dict(os.environ,
                FOUNTAINER_BUILD_VERSION=str(build_version),
@@ -93,35 +93,35 @@ def main():
 
     run([PIO, "run", "-e", args.env], cwd=FW_ROOT, env=env)
 
-    # Versions-Guard (CMake liest version.txt nur zur Configure-Zeit; PlatformIO
-    # reconfiguriert nicht zuverlaessig — Guard wie build.sh:26-44).
+    # Version guard (CMake reads version.txt only at configure time; PlatformIO
+    # does not reconfigure reliably — same guard as in build.sh).
     if embedded_version(fw_bin) != version:
-        print(f"Versions-Guard: Image traegt {embedded_version(fw_bin)!r}, "
-              f"erwartet {version!r} -> clean rebuild")
+        print(f"Version guard: image carries {embedded_version(fw_bin)!r}, "
+              f"expected {version!r} -> clean rebuild")
         run([PIO, "run", "-e", args.env, "--target", "clean"], cwd=FW_ROOT)
         run([PIO, "run", "-e", args.env], cwd=FW_ROOT, env=env)
         if embedded_version(fw_bin) != version:
-            sys.exit("FEHLER: Version im Image stimmt auch nach clean rebuild nicht")
+            sys.exit("ERROR: version in the image is still wrong after a clean rebuild")
 
-    # Signatur-Pflicht (sign_firmware.py bricht bei esp32s3_prod ohnehin ab,
-    # das hier ist Guertel+Hosentraeger).
+    # Signature is mandatory (sign_firmware.py aborts for esp32s3_prod anyway,
+    # this is belt and braces).
     sig = subprocess.run([str(PENV_PY), str(ESPSECURE), "signature_info_v2", str(fw_bin)],
                          capture_output=True, text=True)
     if sig.returncode != 0:
-        sys.exit(f"FEHLER: firmware.bin traegt keinen gueltigen Signaturblock:\n{sig.stdout}{sig.stderr}")
+        sys.exit(f"ERROR: firmware.bin carries no valid signature block:\n{sig.stdout}{sig.stderr}")
 
-    # Artefakte einsammeln — flash_device.py haengt nie am Build-Verzeichnis.
+    # Collect the artifacts — flash_device.py never depends on the build directory.
     dist = FW_ROOT / "dist" / version / "release"
-    assert "FIRMWARE_UPDATES" not in str(dist.resolve()), "Schutzregel 1 verletzt"
+    assert "FIRMWARE_UPDATES" not in str(dist.resolve()), "protection rule violated"
     dist.mkdir(parents=True, exist_ok=True)
     artifacts = {}
     for name in ("firmware.bin", "bootloader.bin", "partitions.bin", "ota_data_initial.bin"):
         src = build_dir / name
         if not src.exists():
-            sys.exit(f"FEHLER: {src} fehlt")
+            sys.exit(f"ERROR: {src} missing")
         (dist / name).write_bytes(src.read_bytes())
         artifacts[name] = sha256(dist / name)
-    # Flash-Parameter fuer die Produktionsstation mitnehmen.
+    # Take the flash parameters along for the production station.
     flasher_args = build_dir / "flasher_args.json"
     flash_cfg = {}
     if flasher_args.exists():

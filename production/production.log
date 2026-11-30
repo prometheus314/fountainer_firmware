@@ -1,7 +1,7 @@
-# Fountainer Produktionsprotokoll — append-only (serienfertigung.md §27.8)
-# Format: <ISO-Zeit> <serial> <PASS|FAIL> fw=<version> build=<build_version> <Detail>
+# Fountainer production log — append-only (series_production.md §27.8)
+# Format: <ISO time> <serial> <PASS|FAIL> fw=<version> build=<build_version> <detail>
 2026-08-14T00:00:51 FNT-000001 PASS fw=4.34.0 build=1786653331024 checks=8/8
 2026-08-17T09:06:34 FNT-000002 PASS fw=4.37.0 build=1786952855382 checks=7/7
 2026-09-20T15:28:08 FNT-000003 PASS fw=4.39.0 build=1789914167922 checks=3/3 (remote via pi001)
-2026-09-21T18:07:44 FNT-000003 PASS fw=4.39.5 build=1790010268070 OTA-Update 4.39.4->4.39.5 via Server verifiziert
-2026-11-07T18:03:37 FNT-000003 PASS fw=4.40.2 build=1794067155591 USB-Flash via pi002, FACTORY-ID ok, Server-Session pi002 ok (Umstellung von 192.168.1.12)
+2026-09-21T18:07:44 FNT-000003 PASS fw=4.39.5 build=1790010268070 OTA update 4.39.4->4.39.5 via server verified
+2026-11-07T18:03:37 FNT-000003 PASS fw=4.40.2 build=1794067155591 USB flash via pi002, FACTORY-ID ok, server session pi002 ok (switched from 192.168.1.12)

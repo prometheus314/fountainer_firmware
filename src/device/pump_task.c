@@ -30,25 +30,25 @@
  * impossible for this plant — treat it as a bad reading (electrical
  * disturbance, e.g. pump inrush), counted into the debounce above. */
 #define PUMP_MAX_JUMP_BAR      5.0f
-/* Re-Sync (Bring-up 2026-09-21): der Sprungfilter darf sich nicht dauerhaft
- * festfahren, wenn der Druck WIRKLICH auf ein neues Niveau gesprungen ist
- * (Sensortausch, schnelle Anlagentransiente, Pruefstand). Liegen
- * PUMP_JUMP_RESYNC_N aufeinanderfolgende verworfene Messungen konsistent
- * (± PUMP_JUMP_CONSIST_BAR) auf demselben neuen Niveau, wird es als neue
- * Realitaet uebernommen; ein einzelner Glitch bleibt weiterhin draussen. */
-#define PUMP_JUMP_RESYNC_N     5      /* ~1 s bei 200-ms-Zyklus */
+/* Re-sync (bring-up 2026-09-21): the jump filter must not get stuck for
+ * good when the pressure REALLY jumped to a new level (sensor swap, fast
+ * plant transient, test bench). If PUMP_JUMP_RESYNC_N consecutive dropped
+ * measurements sit consistently (+- PUMP_JUMP_CONSIST_BAR) on the same new
+ * level, it is adopted as the new reality; a single glitch still stays
+ * out. */
+#define PUMP_JUMP_RESYNC_N     5      /* ~1 s at a 200 ms cycle */
 #define PUMP_JUMP_CONSIST_BAR  1.0f
-/* Verworfene Sprung-Samples sind MESSBARE, aber unplausible Werte — kein
- * toter Sensor. Sie zaehlen in den Debounce, aber mit eigenem Limit, das
- * groesser als PUMP_JUMP_RESYNC_N ist: ein echter Pegelwechsel wird so
- * per Re-Sync uebernommen, BEVOR ein SENSOR-Fault latcht (Befund Host-Test
- * 2026-11-07: mit dem Lese-Limit 3 war der Re-Sync nie ohne Fault
- * erreichbar). Springt der Wert dagegen wild zwischen inkonsistenten
- * Niveaus (Kandidatenwechsel setzt die Folge zurueck), latcht nach
- * PUMP_JUMP_FAIL_LIMIT Samples (~1.6 s) trotzdem SENSOR. */
+/* Dropped jump samples are MEASURABLE but implausible values - not a dead
+ * sensor. They count into the debounce, but with their own limit, which is
+ * larger than PUMP_JUMP_RESYNC_N: a real level change is thus adopted by
+ * re-sync BEFORE a SENSOR fault latches (host test finding 2026-11-07:
+ * with the read limit of 3 the re-sync was never reachable without a
+ * fault). If the value instead jumps wildly between inconsistent levels
+ * (a candidate change resets the sequence), SENSOR still latches after
+ * PUMP_JUMP_FAIL_LIMIT samples (~1.6 s). */
 #define PUMP_JUMP_FAIL_LIMIT   (PUMP_JUMP_RESYNC_N + PUMP_SENSOR_FAIL_LIMIT)
 _Static_assert(PUMP_JUMP_FAIL_LIMIT > PUMP_JUMP_RESYNC_N,
-               "Re-Sync muss vor dem Sprung-Fault erreichbar sein");
+               "re-sync must be reachable before the jump fault");
 
 /* Consistent view of the pm for everything OUTSIDE the lock (mirroring,
  * events, alerts, probes): taken under the lock once per cycle. Probes read
@@ -68,7 +68,7 @@ static SemaphoreHandle_t s_hLock;      /* cycle vs. remote requests   */
 static pump_snap_t s_stSnap;           /* last cycle's consistent view */
 static uint32_t s_ulCyclesPerCfg;      /* config refresh divider      */
 static uint64_t s_ullLastSampleMs;     /* 1-Hz time-series divider    */
-static uint64_t s_ullLastHistMs;       /* 1-Hz Druck-Historien-Divider */
+static uint64_t s_ullLastHistMs;       /* 1-Hz pressure-history divider */
 static pump_snap_t s_stPrevSnap;       /* previous cycle's snapshot (edges);
                                         * zero-init = INIT/NONE/no metrics */
 static bool s_bOverPressure;           /* edge for the high alert     */
@@ -404,16 +404,16 @@ esp_err_t pump_task_cycle(tm_task_ctx_t *pstCtx)
         bMeasOk = true;
     }
 
-    /* Jump filter (plan 5.2): physically impossible steps are glitches.
-     * Mit Re-Sync: eine konsistente Folge auf neuem Niveau wird nach
-     * PUMP_JUMP_RESYNC_N Samples als echter Pegelwechsel uebernommen. */
+    /* Jump filter: physically impossible steps are glitches.
+     * With re-sync: a consistent sequence on a new level is adopted as a
+     * real level change after PUMP_JUMP_RESYNC_N samples. */
     if (!bManual && bMeasOk && s_bHaveGood &&
         fabsf(flBar - s_flLastGoodBar) > PUMP_MAX_JUMP_BAR) {
         if (s_ucJumpPending &&
             fabsf(flBar - s_flJumpPendingBar) <= PUMP_JUMP_CONSIST_BAR) {
             s_ucJumpPending++;
         } else {
-            s_flJumpPendingBar = flBar;       /* neuer Kandidat/Anker */
+            s_flJumpPendingBar = flBar;       /* new candidate/anchor */
             s_ucJumpPending = 1;
         }
         if (s_ucJumpPending >= PUMP_JUMP_RESYNC_N) {
@@ -421,7 +421,7 @@ esp_err_t pump_task_cycle(tm_task_ctx_t *pstCtx)
                     "pressure level re-sync %.2f -> %.2f bar "
                     "(%u consistent samples)",
                     s_flLastGoodBar, flBar, (unsigned)s_ucJumpPending);
-            s_ucJumpPending = 0;              /* Sample bleibt gueltig */
+            s_ucJumpPending = 0;              /* sample stays valid */
         } else {
             logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG,
                     "implausible pressure jump %.2f -> %.2f bar — sample dropped",
@@ -429,10 +429,10 @@ esp_err_t pump_task_cycle(tm_task_ctx_t *pstCtx)
             bMeasOk = false;
         }
     } else {
-        s_ucJumpPending = 0;   /* akzeptiertes/ungueltiges Sample bricht Folge */
+        s_ucJumpPending = 0;   /* accepted/invalid sample breaks the sequence */
     }
 
-    /* Debounce (plan 3.1): a single glitch neither latches a fault nor
+    /* Debounce: a single glitch neither latches a fault nor
      * feeds garbage into the filters — hold the last good value; only
      * PUMP_SENSOR_FAIL_LIMIT consecutive misses report a broken sensor. */
     if (bMeasOk) {
@@ -449,17 +449,17 @@ esp_err_t pump_task_cycle(tm_task_ctx_t *pstCtx)
                     "pressure read failed (%u consecutive, %lu total)",
                     s_ucSensorFails, (unsigned long)s_ulSensorErrTotal);
     }
-    /* Limit je nach Ursache: laufende Sprung-Folge (s_ucJumpPending > 0)
-     * darf bis PUMP_JUMP_FAIL_LIMIT, ein echter Lesefehler nur bis
+    /* Limit depends on the cause: a running jump sequence (s_ucJumpPending
+     * > 0) may go up to PUMP_JUMP_FAIL_LIMIT, a real read error only up to
      * PUMP_SENSOR_FAIL_LIMIT. */
     uint8_t ucFailLimit = s_ucJumpPending ? PUMP_JUMP_FAIL_LIMIT
                                           : PUMP_SENSOR_FAIL_LIMIT;
     bool  bSensorOk = bMeasOk || s_ucSensorFails < ucFailLimit;
     float flUseBar  = bMeasOk ? flBar : (s_bHaveGood ? s_flLastGoodBar : 0.0f);
 
-    /* 1-Hz-Druck-Historie (drucksensor_datenstruktur.md): jede Sekunde GENAU
-     * ein Sample, auch bei Sensorfehler — der Status dokumentiert die Guete.
-     * Getrennt vom Live-Datenpunkt (Entwurf §21) und von PM_SAMPLE. */
+    /* 1-Hz pressure history (pressure_sensor_data_structure.md): EXACTLY one
+     * sample per second, also on a sensor error - the status documents the
+     * quality. Separate from the live datapoint (§21 there) and PM_SAMPLE. */
     if (ullNow - s_ullLastHistMs >= PRESSURE_HISTORY_INTERVAL_MS) {
         s_ullLastHistMs = ullNow;
         uint16_t usHistStatus;
@@ -487,10 +487,10 @@ esp_err_t pump_task_cycle(tm_task_ctx_t *pstCtx)
 
     pump_snap_t stSnap;
     xSemaphoreTake(s_hLock, portMAX_DELAY);
-    /* Zeitstempel ERST unter der Sperre ziehen: zwischen Zyklusanfang und
-     * hier liegen ADC-Messung/Filter; ein Remote-Request (pump_request_on)
-     * in diesem Fenster traegt ein juengeres now_ms() als das alte ullNow
-     * -> pm_update saehe eine negative Laufzeit (s. run_ms in pump_manager). */
+    /* Take the timestamp only UNDER the lock: ADC measurement/filter lie
+     * between the cycle start and here; a remote request (pump_request_on)
+     * in that window carries a younger now_ms() than the old ullNow
+     * -> pm_update would see a negative run time (see run_ms in pump_manager). */
     ullNow = now_ms();
     s_stPrevSnap = s_stSnap;               /* edges in report_edges */
     pm_update(&s_stPm, flUseBar, bSensorOk, ullNow);
@@ -506,7 +506,7 @@ esp_err_t pump_task_cycle(tm_task_ctx_t *pstCtx)
     s_stSnap = stSnap;
     xSemaphoreGive(s_hLock);
 
-    /* Actuator check (plan 3.2): a failing relay write is an ERROR —
+    /* Actuator check: a failing relay write is an ERROR —
      * edge-triggered record + local log; recovery clears the edge. */
     if (!hal_relay_set(stSnap.bRelay)) {
         if (!s_bRelayFailed) {

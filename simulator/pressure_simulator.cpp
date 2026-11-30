@@ -20,10 +20,10 @@ namespace fountainer::sim {
 using namespace std::chrono_literals;
 namespace fs = std::filesystem;
 
-// Klartext zu Fon_Current_State (dp_state_t), "?" fuer unbekannte Werte.
+// Plain text for Fon_Current_State (dp_state_t), "?" for unknown values.
 std::string_view state_name(int state)
 {
-    switch (state) {   // dp_state_t der Firmware (datapoints.h)
+    switch (state) {   // dp_state_t of the firmware (datapoints.h)
     case 0: return "INIT";
     case 1: return "OFF";
     case 2: return "ON";
@@ -34,10 +34,10 @@ std::string_view state_name(int state)
     }
 }
 
-// Klartext zu Fon_Fault_Code (pm_fault_t), "?" fuer unbekannte Werte.
+// Plain text for Fon_Fault_Code (pm_fault_t), "?" for unknown values.
 std::string_view fault_name(int fault)
 {
-    switch (fault) {   // pm_fault_t der Firmware (pump_manager.h)
+    switch (fault) {   // pm_fault_t of the firmware (pump_manager.h)
     case 0: return "none";
     case 1: return "SENSOR";
     case 2: return "CRITICAL_LOW";
@@ -50,13 +50,13 @@ std::string_view fault_name(int fault)
 
 namespace {
 
-// true, wenn host eine IPv4-/IPv6-Adresse statt eines DNS-Namens ist.
+// true if host is an IPv4/IPv6 address instead of a DNS name.
 bool is_ip_literal(const std::string& host)
 {
     return host.find_first_not_of("0123456789.") == std::string::npos || host.find(':') != std::string::npos;
 }
 
-// Zahl mit zwei Nachkommastellen formatieren.
+// Format a number with two decimal places.
 std::string two(double value)
 {
     char buf[32];
@@ -66,18 +66,18 @@ std::string two(double value)
 
 }  // namespace
 
-// Uebernimmt nur die Optionen; alles Weitere passiert in init().
+// Only takes over the options; everything else happens in init().
 PressureSimulator::PressureSimulator(Options options) : opt_(std::move(options)) {}
 
-// Raeumt auf, falls shutdown() nicht explizit gerufen wurde (z. B. init()-Fehler).
+// Cleans up if shutdown() was not called explicitly (e.g. init() failure).
 PressureSimulator::~PressureSimulator()
 {
     shutdown();
 }
 
-// Bildet die Docker-Pfade /certs/... und /secrets/... der Config auf den Host ab
-// (--certs-root/--secrets-root, sonst Umgebungsvariable, sonst relativ zur Config).
-// Existierende Pfade bleiben unveraendert.
+// Maps the config's Docker paths /certs/... and /secrets/... to the host
+// (--certs-root/--secrets-root, else environment variable, else relative to the
+// config). Existing paths stay unchanged.
 std::string PressureSimulator::remap(const std::string& path) const
 {
     if (fs::exists(path)) return path;
@@ -101,16 +101,16 @@ std::string PressureSimulator::remap(const std::string& path) const
     return path;
 }
 
-// Liest dieselbe JSON-Config wie fountainer-cli, aber OHNE die Datei-
-// Existenzpruefung von load_config(): die Docker-Pfade /certs und /secrets
-// werden erst danach ueber remap() auf den Host abgebildet.
+// Reads the same JSON config as fountainer-cli, but WITHOUT the file
+// existence check of load_config(): the Docker paths /certs and /secrets
+// are only mapped to the host afterwards via remap().
 Result<Config> PressureSimulator::read_config() const
 {
     std::ifstream in(opt_.config);
-    if (!in) return fail(config_error(ErrorCode::FileNotReadable, "config nicht lesbar: " + opt_.config));
+    if (!in) return fail(config_error(ErrorCode::FileNotReadable, "config not readable: " + opt_.config));
     nlohmann::json json = nlohmann::json::parse(in, nullptr, false);
     if (json.is_discarded() || !json.is_object()) {
-        return fail(config_error(ErrorCode::InvalidOption, "config ist kein JSON-Objekt: " + opt_.config));
+        return fail(config_error(ErrorCode::InvalidOption, "config is not a JSON object: " + opt_.config));
     }
     Config config;
     auto seconds = [](const nlohmann::json& o, const char* key, std::chrono::seconds fallback) {
@@ -152,13 +152,13 @@ Result<Config> PressureSimulator::read_config() const
         config.fountain.hmac_key_file = f.value("hmac_key_file", "");
         config.fountain.handshake_timeout = seconds(f, "handshake_timeout_s", config.fountain.handshake_timeout);
     }
-    if (config.device.host.empty()) return fail(config_error(ErrorCode::InvalidEndpoint, "config: device.host fehlt"));
-    if (!config.fountain.enabled) return fail(config_error(ErrorCode::InvalidOption, "config: Sektion fountain fehlt"));
+    if (config.device.host.empty()) return fail(config_error(ErrorCode::InvalidEndpoint, "config: device.host missing"));
+    if (!config.fountain.enabled) return fail(config_error(ErrorCode::InvalidOption, "config: section fountain missing"));
     return config;
 }
 
-// Config lesen, Sicherheitsnetz pruefen (nie die Produktionspumpe, ohne --force
-// nur das Devkit), Client mit mTLS, HMAC und Timeouts aufbauen.
+// Read the config, check the safety net (never the production pump, without
+// --force only the test device), build the client with mTLS, HMAC and timeouts.
 Status PressureSimulator::build_client()
 {
     config_dir_ = fs::absolute(fs::path(opt_.config)).parent_path().string();
@@ -166,15 +166,15 @@ Status PressureSimulator::build_client()
     if (!loaded) return fail(loaded.error());
     const Config& config = *loaded;
 
-    // Sicherheitsnetz: nie die Produktionspumpe, ohne --force nur das Devkit.
+    // Safety net: never the production pump, without --force only the test device.
     if (config.device.host == kProductionHost || config.fountain.device_id == kProductionId) {
         return fail(config_error(ErrorCode::InvalidOption,
-                                 "Abbruch: die Config zeigt auf die Produktionspumpe — der Simulator fasst sie nie an"));
+                                 "abort: the config points at the production pump — the simulator never touches it"));
     }
-    if (config.fountain.device_id != kDevkitId && !opt_.force) {
+    if (config.fountain.device_id != kTestDeviceId && !opt_.force) {
         return fail(config_error(ErrorCode::InvalidOption,
-                                 "Config-Geraet '" + config.fountain.device_id + "' ist nicht das Devkit " + kDevkitId +
-                                     " (--force erzwingt)"));
+                                 "config device '" + config.fountain.device_id + "' is not the test device " + kTestDeviceId +
+                                     " (--force overrides)"));
     }
 
     client_ = std::make_unique<Client>(Endpoint{config.device.host, config.device.port, config.device.path,
@@ -205,8 +205,8 @@ Status PressureSimulator::build_client()
     return ok();
 }
 
-// Pumpenmodus laut --auto/--manual-on/--off setzen; merkt sich die Aenderung,
-// damit shutdown() wieder Off setzt.
+// Set the pump mode according to --auto/--manual-on/--off; remembers the
+// change so that shutdown() sets Off again.
 Status PressureSimulator::apply_mode()
 {
     if (opt_.mode == PumpMode::Keep) return ok();
@@ -217,13 +217,13 @@ Status PressureSimulator::apply_mode()
     if (!result) return fail(result.error());
     if (!result->applied()) {
         return fail(make_error(ErrorDomain::Protocol, ErrorCode::RemoteRejected,
-                               "set_state abgelehnt: " + result->error.value_or("?")));
+                               "set_state rejected: " + result->error.value_or("?")));
     }
     mode_changed_ = true;
     return ok();
 }
 
-// Druckkette der Firmware konsistent halten: Alert_Low < Min < Max < Alert_High.
+// Keep the firmware's pressure chain consistent: Alert_Low < Min < Max < Alert_High.
 Status PressureSimulator::apply_limits()
 {
     if (!opt_.limits) return ok();
@@ -247,34 +247,34 @@ Status PressureSimulator::apply_limits()
     if (!result->applied()) {
         std::string why;
         for (const auto& e : result->errors) why += " " + e.datapoint + ":" + e.reason;
-        return fail(make_error(ErrorDomain::Protocol, ErrorCode::RemoteRejected, "Schwellen abgelehnt:" + why));
+        return fail(make_error(ErrorDomain::Protocol, ErrorCode::RemoteRejected, "thresholds rejected:" + why));
     }
     dry_min_bar_ = lo;
     dry_max_bar_ = hi;
-    std::cout << "Schwellen fuer den Lauf: Min " << two(lo) << " bar, Max " << two(hi) << " bar (Baseline wird am Ende restauriert)\n";
+    std::cout << "Thresholds for the run: min " << two(lo) << " bar, max " << two(hi) << " bar (baseline is restored at the end)\n";
     return ok();
 }
 
-// Gelatchten Fault quittieren (Fon_Fault_Ack=1), falls einer ansteht.
+// Acknowledge a latched fault (Fon_Fault_Ack=1) if one is pending.
 Status PressureSimulator::ack_fault()
 {
     auto fault = client_->datapoints().read(dp::Fon_Fault_Code);
     if (!fault) return fail(fault.error());
     if (*fault == 0) return ok();
-    std::cout << "Gelatchter Fault " << fault_name(*fault) << " wird quittiert (Fon_Fault_Ack=1)\n";
+    std::cout << "Acknowledging latched fault " << fault_name(*fault) << " (Fon_Fault_Ack=1)\n";
     auto result = client_->datapoints().write(dp::Fon_Fault_Ack, std::uint8_t{1});
     if (!result) return fail(result.error());
-    if (!result->applied()) return fail(make_error(ErrorDomain::Protocol, ErrorCode::RemoteRejected, "Fon_Fault_Ack abgelehnt"));
+    if (!result->applied()) return fail(make_error(ErrorDomain::Protocol, ErrorCode::RemoteRejected, "Fon_Fault_Ack rejected"));
     return ok();
 }
 
-// Siehe Header: Szenario, CSV, (ausser im Dry-Run) Verbindung, Baseline,
-// Schwellen, Override, Einschwingen der Firmware-EMA, Modus, Poller.
+// See the header: scenario, CSV, (except in the dry run) connection, baseline,
+// thresholds, override, settling of the firmware EMA, mode, poller.
 Status PressureSimulator::init()
 {
     const Scenario* scenario = find_scenario(opt_.scenario);
     if (scenario == nullptr) {
-        return fail(config_error(ErrorCode::InvalidOption, "unbekanntes Szenario '" + opt_.scenario + "' (--list)"));
+        return fail(config_error(ErrorCode::InvalidOption, "unknown scenario '" + opt_.scenario + "' (--list)"));
     }
     scenario_ = *scenario;
     params_ = apply_overrides(scenario_.params, opt_);
@@ -282,16 +282,16 @@ Status PressureSimulator::init()
 
     if (!opt_.csv.empty()) {
         csv_.open(opt_.csv, std::ios::trunc);
-        if (!csv_) return fail(config_error(ErrorCode::FileNotReadable, "CSV nicht schreibbar: " + opt_.csv));
+        if (!csv_) return fail(config_error(ErrorCode::FileNotReadable, "CSV not writable: " + opt_.csv));
         csv_ << "t_s,relay,state,fault,p_sim_mbar,p_dev_mbar,phase,p_filtered_mbar\n";
     }
 
-    std::cout << "Szenario " << scenario_.name << " — " << scenario_.title << "\n  " << scenario_.behaviour
-              << "\n  Erwartung: " << scenario_.expectation << "\n";
+    std::cout << "Scenario " << scenario_.name << " — " << scenario_.title << "\n  " << scenario_.behaviour
+              << "\n  Expectation: " << scenario_.expectation << "\n";
 
     if (opt_.dry_run) {
-        std::cout << "Dry-Run ohne Geraet (Hysterese-Regler " << two(dry_min_bar_) << ".." << two(dry_max_bar_)
-                  << " bar, Zeitraffer x" << opt_.speed << ")\n";
+        std::cout << "Dry run without device (hysteresis controller " << two(dry_min_bar_) << ".." << two(dry_max_bar_)
+                  << " bar, time lapse x" << opt_.speed << ")\n";
         return ok();
     }
 
@@ -301,46 +301,46 @@ Status PressureSimulator::init()
     auto info = client_->connect();
     if (!info) return fail(info.error());
     connected_ = true;
-    std::cout << "Verbunden mit " << info->device_id << " (fw " << info->firmware_version << ")\n";
+    std::cout << "Connected to " << info->device_id << " (fw " << info->firmware_version << ")\n";
 
     connection_sub_ = client_->events().on_connection_state([this](const ConnectionStateChange& change) {
         connected_ = change.current == ClientState::Ready;
-        if (change.current == ClientState::Ready) reassert_ = true;   // Override nach Reconnect erneuern
-        if (change.cause) std::cerr << "[verbindung] " << to_string(change.current) << ": " << change.cause->to_string() << '\n';
+        if (change.current == ClientState::Ready) reassert_ = true;   // renew the override after a reconnect
+        if (change.cause) std::cerr << "[connection] " << to_string(change.current) << ": " << change.cause->to_string() << '\n';
     });
     alert_sub_ = client_->events().on_device_alert([](const DeviceAlert& alert) {
         std::cerr << "[alert] " << alert.code << " " << alert.datapoint << "=" << (alert.value ? two(*alert.value) : "?")
                   << " " << alert.detail << '\n';
     });
 
-    // Firmware-Schwellen fuer die Statuszeile.
+    // Firmware thresholds for the status line.
     if (auto limits = client_->datapoints().read(dp::Fon_Min_Pressure, dp::Fon_Max_Pressure)) {
         if (auto v = limits->get(dp::Fon_Min_Pressure)) dry_min_bar_ = *v;
         if (auto v = limits->get(dp::Fon_Max_Pressure)) dry_max_bar_ = *v;
-        std::cout << "Firmware-Schwellen: Min " << two(dry_min_bar_) << " bar, Max " << two(dry_max_bar_) << " bar\n";
+        std::cout << "Firmware thresholds: min " << two(dry_min_bar_) << " bar, max " << two(dry_max_bar_) << " bar\n";
     }
 
-    // Baseline der Override-Punkte sichern: Destruktor/shutdown() stellt sie wieder her.
+    // Save the baseline of the override points: destructor/shutdown() restores it.
     auto guard = DatapointRestoreGuard::capture(client_->datapoints(), {"Fon_Pressure_Manual", "Fon_Pressure_Value"});
     if (!guard) return fail(guard.error());
     guard_.emplace(std::move(*guard));
 
     if (auto status = apply_limits(); !status) return status;
 
-    // Override VOR dem Quittieren aktivieren: sonst latcht der fehlende Sensor sofort wieder.
+    // Enable the override BEFORE acknowledging: otherwise the missing sensor latches again at once.
     {
         DatapointWriteSet on;
         (void)on.set(dp::Fon_Pressure_Manual, true);
         (void)on.set(dp::Fon_Pressure_Value, static_cast<float>(params_.floor_mbar / 1000.0));
         auto result = client_->datapoints().write(on);
         if (!result) return fail(result.error());
-        if (!result->applied()) return fail(make_error(ErrorDomain::Protocol, ErrorCode::RemoteRejected, "Override abgelehnt"));
+        if (!result->applied()) return fail(make_error(ErrorDomain::Protocol, ErrorCode::RemoteRejected, "override rejected"));
         reassert_ = false;
     }
-    // Die EMA der Firmware (Fon_Pressure_Filtered) muss den Startwert erreicht
-    // haben, bevor quittiert/gestartet wird: sonst sieht die Firmware einen
-    // Einbruch vom alten Niveau (z. B. 3,5 bar aus dem letzten Lauf) und
-    // latcht CRITICAL_LOW als Rohrbruch.
+    // The firmware's EMA (Fon_Pressure_Filtered) must have reached the start
+    // value before acknowledging/starting: otherwise the firmware sees a
+    // drop from the old level (e.g. 3.5 bar from the last run) and latches
+    // CRITICAL_LOW as a pipe break.
     {
         const double target = params_.floor_mbar / 1000.0;
         const auto deadline = std::chrono::steady_clock::now() + 25s;
@@ -353,7 +353,7 @@ Status PressureSimulator::init()
             }
             std::this_thread::sleep_for(500ms);
         }
-        if (filtered >= 0.0) std::cout << "Firmware-EMA eingeschwungen: " << two(filtered) << " bar\n";
+        if (filtered >= 0.0) std::cout << "Firmware EMA settled: " << two(filtered) << " bar\n";
     }
     if (opt_.ack_fault) {
         if (auto status = ack_fault(); !status) return status;
@@ -366,8 +366,8 @@ Status PressureSimulator::init()
     return ok();
 }
 
-// Aktuelle Sicht auf das Geraet: im Dry-Run der eingebaute Regler, sonst der
-// Cache des Framework-Pollers.
+// Current view of the device: in the dry run the built-in controller, else the
+// cache of the framework poller.
 PressureSimulator::DeviceView PressureSimulator::device_view()
 {
     DeviceView view;
@@ -392,12 +392,12 @@ PressureSimulator::DeviceView PressureSimulator::device_view()
     return view;
 }
 
-// Ersatzregler fuer den Dry-Run: schaltet dry_relay_ per Hysterese
+// Substitute controller for the dry run: switches dry_relay_ by the hysteresis
 // dry_min_bar_/dry_max_bar_.
 void PressureSimulator::dry_run_controller(double dt_s, double mbar)
 {
-    // Einfache Hysterese mit Mindest-Ein/Aus-Zeit (30 s wie die Firmware-Defaults
-    // waeren fuer den Smoke zu lang; 5 s reichen fuer die Plausibilitaet).
+    // Simple hysteresis with minimum on/off time (30 s like the firmware defaults
+    // would be too long for the smoke test; 5 s are enough for plausibility).
     constexpr double kMinOnOff = 5.0;
     dry_since_s_ += dt_s;
     const double bar = mbar / 1000.0;
@@ -410,8 +410,8 @@ void PressureSimulator::dry_run_controller(double dt_s, double mbar)
     }
 }
 
-// Ein Takt: Modell mit dem zuletzt gesehenen Relaiszustand weiterrechnen, Wert
-// schreiben (bzw. Dry-Run-Regler bedienen), Statuszeile und CSV ausgeben.
+// One tick: advance the model with the relay state seen last, write the value
+// (or feed the dry-run controller), emit status line and CSV.
 void PressureSimulator::tick(double dt_s)
 {
     ticks_++;
@@ -448,8 +448,8 @@ void PressureSimulator::tick(double dt_s)
     csv_line(view, mbar);
 }
 
-// Statuszeile auf stdout: hoechstens eine je Simulationssekunde, mit --verbose
-// oder force jede.
+// Status line on stdout: at most one per simulated second, with --verbose
+// or force every one.
 void PressureSimulator::status_line(const DeviceView& view, double mbar, bool force)
 {
     if (!force && !opt_.verbose && sim_time_s_ - last_status_s_ < 1.0) return;
@@ -458,12 +458,12 @@ void PressureSimulator::status_line(const DeviceView& view, double mbar, bool fo
     std::snprintf(buf, sizeof buf, "[%8.1f s] relay=%-3s state=%-6s fault=%-15s sim=%6.3f dev=%5.2f ema=%5.2f bar phase=%s%s%s",
                   sim_time_s_, view.relay ? "ON" : "off", std::string(state_name(view.state)).c_str(),
                   std::string(fault_name(view.fault)).c_str(), mbar / 1000.0, view.pressure_bar, view.filtered_bar,
-                  std::string(to_string(model_->phase())).c_str(), view.fresh || opt_.dry_run ? "" : " (cache alt)",
-                  connected_ || opt_.dry_run ? "" : " [getrennt]");
+                  std::string(to_string(model_->phase())).c_str(), view.fresh || opt_.dry_run ? "" : " (stale cache)",
+                  connected_ || opt_.dry_run ? "" : " [disconnected]");
     std::cout << buf << std::endl;
 }
 
-// Eine CSV-Zeile (Spalten siehe Kopfzeile in init()); ohne --csv wirkungslos.
+// One CSV line (columns: see the header line in init()); no effect without --csv.
 void PressureSimulator::csv_line(const DeviceView& view, double mbar)
 {
     if (!csv_) return;
@@ -472,8 +472,8 @@ void PressureSimulator::csv_line(const DeviceView& view, double mbar)
          << to_string(model_->phase()) << ',' << static_cast<long>(view.filtered_bar * 1000.0 + 0.5) << '\n';
 }
 
-// Taktschleife bis stop() oder --duration. Am Geraet ist dt die Wandzeit, im
-// Dry-Run der feste Takt (Wandzeit = Takt / --speed).
+// Tick loop until stop() or --duration. On the device dt is wall time, in the
+// dry run the fixed tick (wall time = tick / --speed).
 int PressureSimulator::run()
 {
     if (!model_) return 2;
@@ -487,7 +487,7 @@ int PressureSimulator::run()
         const auto now = std::chrono::steady_clock::now();
         double dt = std::chrono::duration<double>(now - wall_last).count();
         wall_last = now;
-        if (opt_.dry_run) dt = fixed_dt;   // Zeitraffer: Modellzeit ist der Takt, Wandzeit der Takt/speed
+        if (opt_.dry_run) dt = fixed_dt;   // time lapse: model time is the tick, wall time the tick/speed
         tick(dt);
 
         if (opt_.duration_s > 0.0 && sim_time_s_ >= opt_.duration_s) break;
@@ -502,14 +502,14 @@ int PressureSimulator::run()
         std::this_thread::sleep_until(next);
     }
 
-    std::cout << "Ende nach " << two(sim_time_s_) << " s Simulationszeit, " << ticks_ << " Takte";
+    std::cout << "End after " << two(sim_time_s_) << " s of simulated time, " << ticks_ << " ticks";
     if (!opt_.dry_run) std::cout << ", writes ok=" << writes_ok_ << " failed=" << writes_failed_;
     std::cout << '\n';
     return 0;
 }
 
-// Poller und Abos beenden, Pumpe Off, Override und Schwellen restaurieren,
-// trennen. Mehrfachaufruf ist harmlos (client_ ist danach leer).
+// Stop poller and subscriptions, pump Off, restore override and thresholds,
+// disconnect. Calling it repeatedly is harmless (client_ is empty afterwards).
 void PressureSimulator::shutdown()
 {
     if (!client_) return;
@@ -518,25 +518,25 @@ void PressureSimulator::shutdown()
     connection_sub_.reset();
     alert_sub_.reset();
 
-    // Reihenfolge: Pumpe aus, DANN Override weg (sonst faellt der Sensor bei
-    // laufender Pumpe aus), zuletzt die Schwellen.
+    // Order: pump off, THEN remove the override (otherwise the sensor fails
+    // while the pump runs), the thresholds last.
     if (mode_changed_) {
         auto off = client->commands().set_state(FountainState::Off);
-        if (!off || !off->applied()) std::cerr << "[shutdown] Pumpe nicht auf Off gesetzt\n";
-        else std::cout << "Pumpe Off\n";
+        if (!off || !off->applied()) std::cerr << "[shutdown] pump not set to Off\n";
+        else std::cout << "Pump Off\n";
         mode_changed_ = false;
     }
     if (guard_) {
         auto restored = guard_->restore();
-        if (!restored) std::cerr << "[shutdown] Override NICHT zurueckgesetzt: " << restored.error().to_string() << '\n';
-        else if (!restored->applied()) std::cerr << "[shutdown] Override-Restore abgelehnt\n";
-        else std::cout << "Override zurueckgesetzt (Fon_Pressure_Manual/Fon_Pressure_Value auf Baseline)\n";
+        if (!restored) std::cerr << "[shutdown] override NOT reset: " << restored.error().to_string() << '\n';
+        else if (!restored->applied()) std::cerr << "[shutdown] override restore rejected\n";
+        else std::cout << "Override reset (Fon_Pressure_Manual/Fon_Pressure_Value back to baseline)\n";
         guard_.reset();
     }
     if (limits_guard_) {
         auto restored = limits_guard_->restore();
-        if (!restored || !restored->applied()) std::cerr << "[shutdown] Druckschwellen NICHT restauriert\n";
-        else std::cout << "Druckschwellen auf Baseline restauriert\n";
+        if (!restored || !restored->applied()) std::cerr << "[shutdown] pressure thresholds NOT restored\n";
+        else std::cout << "Pressure thresholds restored to baseline\n";
         limits_guard_.reset();
     }
     (void)client->disconnect();

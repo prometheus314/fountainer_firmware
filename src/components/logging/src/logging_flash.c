@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 
-/* Flash tier of the logging component (Logging_v1.md, USB milestone):
+/* Flash tier of the logging component (Logging_v1.md):
  *
  *   logstore partition (128 K, data/0x40) = 2 slots x 64 K.
  *   Each boot claims the older/acked slot (erase + header with a monotonic

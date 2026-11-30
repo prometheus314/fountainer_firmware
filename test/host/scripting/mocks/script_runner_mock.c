@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Mock-Implementierung von script_runner.h, siehe script_runner_mock.h. */
+ * Mock implementation of script_runner.h, see script_runner_mock.h. */
 #include "script_runner_mock.h"
 
 #include <string.h>

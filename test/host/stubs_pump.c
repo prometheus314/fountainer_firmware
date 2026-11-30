@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Pumpen-Stubs fuer test_command.c (pump_task.c wird dort NICHT gelinkt). */
+ * Pump stubs for test_command.c (pump_task.c is NOT linked there). */
 #include "stubs_pump.h"
 pump_stub_t g_pump;
 bool pump_request_on(uint32_t s)   { g_pump.on_calls++; g_pump.on_duration_s = s; return g_pump.ret; }

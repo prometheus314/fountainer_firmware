@@ -18,8 +18,8 @@
  * | WD_MEASURE | completed measure cycle            |    15 s  | 1x warn,
  * |            |                                    |          | then
  * |            |                                    |          | reboot
- * | WD_MONITOR | completed monitor cycle            |    15 s  | dito
- * | WD_EVENT   | EVT_MONITOR_TICK subscriber (runs  |    30 s  | dito
+ * | WD_MONITOR | completed monitor cycle            |    15 s  | ditto
+ * | WD_EVENT   | EVT_MONITOR_TICK subscriber (runs  |    30 s  | ditto
  * |            | in the event dispatch task)        |          |
  *
  * Semantics of WD_SESSION replicate the LIVE-TESTED two-stage

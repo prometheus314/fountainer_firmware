@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * factory_config — Geraeteindividuelle Produktionsdaten (Serienfertigung).
+ * factory_config — per-device production data (series production).
  *
- * Liest die separate NVS-Partition "factory" (Namespace "device"), die von
- * der Produktionsstation geschrieben wird (tools/gen_factory_nvs.py ->
- * factory.bin @0xF40000). Der restliche Code greift NIE direkt auf die
- * Partition zu, sondern nur auf diese Schnittstelle — die Speicherung bleibt
- * damit austauschbar (spaeter z. B. verschluesseltes NVS, eFuse, DS-Peripheral).
+ * Reads the separate NVS partition "factory" (namespace "device") written
+ * by the production station (tools/gen_factory_nvs.py ->
+ * factory.bin @0xF40000). The rest of the code NEVER accesses the partition
+ * directly, only this interface — so the storage stays replaceable
+ * (later e.g. encrypted NVS, eFuse, DS peripheral).
  *
- * Fehlt die Partition oder ist sie leer/unvollstaendig, gilt die einkompilierte
- * Fallback-Identitaet (bitgenau die bisherige Testbed-Identitaet) — dasselbe
- * Firmware-Image laeuft damit unveraendert auf dem Bestandsgeraet ohne
- * Factory-Partition (OTA-Kompatibilitaet, ota_0/ota_1 unangetastet).
+ * If the partition is missing or blank/incomplete, the compiled-in fallback
+ * identity applies (bit-exact the former testbed identity) — the same
+ * firmware image thus runs unchanged on an existing device without a
+ * factory partition (OTA compatibility, ota_0/ota_1 untouched).
  */
 #pragma once
 
@@ -29,7 +29,7 @@
 #define FACTORY_KID_MAX    16
 #define FACTORY_BATCH_MAX  32
 #define FACTORY_DATE_MAX   16
-#define FACTORY_PEM_MAX    3072   /* RSA-3072: Cert ~1.9 KB, Key ~2.5 KB; NVS-String-Limit 4000.
+#define FACTORY_PEM_MAX    3072   /* RSA-3072: cert ~1.9 KB, key ~2.5 KB; NVS string limit 4000.
                                    * Only the heap copies on a provisioned device are this
                                    * large — the static record no longer carries 6 kB of PEM. */
 
@@ -42,8 +42,8 @@
  * used as a complete pair. Consumers: main.c (identity datapoints, hal),
  * task_com.c (wire identity, auth, TLS), canopen_task.c (0x1018). */
 typedef struct {
-    bool     from_factory;                  /* false -> einkompilierte Fallback-Identitaet */
-    uint64_t serial;                        /* Draht-Identitaet, %016llX auf dem Draht     */
+    bool     from_factory;                  /* false -> compiled-in fallback identity       */
+    uint64_t serial;                        /* wire identity, %016llX on the wire          */
     char     device_id[FACTORY_STR_MAX];
     char     hw_rev[FACTORY_STR_MAX];
     char     server_host[FACTORY_HOST_MAX];
@@ -54,14 +54,14 @@ typedef struct {
     char     batch[FACTORY_BATCH_MAX];
     char     prod_date[FACTORY_DATE_MAX];
     const char *client_cert;                /* heap (factory partition) or NULL ->   */
-    const char *client_key;                 /* eingebettete g_tls_*-Fallbacks */
+    const char *client_key;                 /* embedded g_tls_* fallbacks     */
 } factory_config_t;
 
-/* Einmal frueh im Boot aufrufen (vor dp_init/task_com_start). Gibt immer
- * ESP_OK zurueck — fehlende/kaputte Factory-Daten sind KEIN Bootfehler,
- * sondern fuehren zur Fallback-Identitaet (from_factory == false). */
+/* Call once early during boot (before dp_init/task_com_start). Always
+ * returns ESP_OK — missing/broken factory data is NOT a boot error but
+ * leads to the fallback identity (from_factory == false). */
 esp_err_t factory_config_init(void);
 
-/* Statische, prozesslebenslange Instanz — Pointer daraus duerfen direkt in
- * langlebige Konfigurationen (fp_config_t) uebernommen werden. */
+/* Static, process-lifetime instance — pointers into it may be stored
+ * directly in long-lived configurations (fp_config_t). */
 const factory_config_t *factory_config_get(void);

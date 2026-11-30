@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
  * script_proto — the protocol commands `script_put` and `script_get`
- * (DOKU/Scripting.md §10, Protocol_Reference.md). Both ride on the signed
+ * (docs/Scripting.md §10, Protocol_Reference.md). Both ride on the signed
  * `command` message, so cloud and local server share one entry point via
  * task_com_apply_command. script_put assembles the chunks (script_chunks)
  * and stages the complete body for Script_Command 1 (save); script_get

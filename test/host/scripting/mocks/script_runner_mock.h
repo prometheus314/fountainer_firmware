@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock fuer script_runner.h (der echte Runner ist ein FreeRTOS-
- * Task): start() gelingt synchron, ausser der Body enthaelt "SYNTAX" (dann
- * "SyntaxError: mock"). runner_mock_fault() simuliert eine tick()-Exception
- * wie der Task sie nach seinem Exit meldet. */
+ * Host-test mock for script_runner.h (the real runner is a FreeRTOS task):
+ * start() succeeds synchronously unless the body contains "SYNTAX" (then
+ * "SyntaxError: mock"). runner_mock_fault() simulates a tick() exception
+ * as the task reports it after its exit. */
 #pragma once
 #include <stdbool.h>
 #include "script_runner.h"

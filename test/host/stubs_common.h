@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Gemeinsame Host-Stubs fuer die Modultests von command.c, network_config.c
- * und pump_task.c: Logging-Senke, Reboot, Event-Manager, HAL, Zeit. Alle
- * Stubs zeichnen ihre Aufrufe in g_stub auf, der Test prueft sie.
+ * Shared host stubs for the module tests of command.c, network_config.c
+ * and pump_task.c: logging sink, reboot, event manager, HAL, time. All
+ * stubs record their calls in g_stub, the test checks them.
  */
 #pragma once
 #include <stdbool.h>
@@ -48,5 +48,5 @@ extern stub_state_t g_stub;
 extern int64_t g_mock_time_us;
 
 void stub_reset(void);
-/* an alle Subscriber eines Events ausliefern (Event-Manager-Ersatz) */
+/* deliver to all subscribers of an event (event manager replacement) */
 void stub_deliver(system_event_t ev, const void *data, size_t len);

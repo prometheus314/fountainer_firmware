@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test-Mock: der DP-Mutex wird durch eine ECHTE pthread-Mutex ersetzt,
- * damit der Konkurrenz-Stresstest (test_datapoints.c) reale Serialisierung
- * prueft — kein No-op. */
+ * Host-test mock: the DP mutex is replaced by a REAL pthread mutex so the
+ * concurrency stress test (test_datapoints.c) checks real serialisation -
+ * not a no-op. */
 #pragma once
 #include <pthread.h>
 #include <stdlib.h>

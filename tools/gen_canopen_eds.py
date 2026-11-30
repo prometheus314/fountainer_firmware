@@ -6,8 +6,8 @@
 Generates, from the datapoint catalog src/components/datapoints/dp_list.def
 and version.txt, the object dictionary description the master needs:
 
-    DOKU/canopen/fountainer.eds      EDS (python-canopen, CANopen tools)
-    DOKU/canopen/fountainer_od.json  sidecar: name/index/type/access + UI
+    docs/canopen/fountainer.eds      EDS (python-canopen, CANopen tools)
+    docs/canopen/fountainer_od.json  sidecar: name/index/type/access + UI
                                      annotations (unit, decimals, map)
 
 and mirrors both into ../fountainer_can_master_linux/eds/ when that checkout
@@ -39,7 +39,7 @@ except NameError:                        # PlatformIO SCons exec() context
 
 DEF_FILE = ROOT / "src/components/datapoints/dp_list.def"
 VERSION_FILE = ROOT / "version.txt"
-OUT_DIR = ROOT / "DOKU/canopen"
+OUT_DIR = ROOT / "docs/canopen"
 MIRROR_DIR = ROOT.parent / "fountainer_can_master_linux/eds"
 
 # Same parser as tools/lint_datapoints.py (kept in sync by hand).

@@ -67,7 +67,7 @@ int main(void)
     measure_task_cycle(NULL);
     TCHECK(DP_REF(System_Temperature) == 41.5f && fabsf(ds(DATA_ESP_INTERNAL_TEMP) - 41.5f) < 1e-4f,
            "chip read failed: value unchanged");
-    TCHECK(strstr(m.acLog, "Sensoren") != NULL, "cycle still completes with a failing sensor");
+    TCHECK(strstr(m.acLog, "Sensors") != NULL, "cycle still completes with a failing sensor");
     m.bTempOk = true; m.flChip = -3.5f;
     measure_task_cycle(NULL);
     TCHECK(DP_REF(System_Temperature) == -3.5f && fabsf(ds(DATA_ESP_INTERNAL_TEMP) + 3.5f) < 1e-4f,

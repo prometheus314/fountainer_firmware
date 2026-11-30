@@ -67,7 +67,7 @@ static void latch_fault(pm_t *pm, pm_fault_t eFault, uint64_t ullNow)
  * start_bar is the dry-run reference: it starts at the filtered pressure
  * at switch-on and is pulled DOWN to the lowest filtered value seen while
  * running (see pm_update), so the required rise is measured from the
- * trough, not from the EMA-lagged start value (Befund Host-Test
+ * trough, not from the EMA-lagged start value (host test finding
  * 2026-11-07: a shallow hand draw whose plateau sits just below the lagged
  * start pressure latched DRY_RUN although the pump had lifted the pressure
  * by 0.4 bar from its trough). The start timestamp enters the
@@ -97,12 +97,12 @@ static void pump_off(pm_t *pm, uint64_t ullNow)
     pm->manual_until_ms = 0;
 }
 
-/* Laufzeit seit pump_on() OHNE Unterlauf: Remote-Requests (pm_request_on aus
- * dem Kommando-Kontext) stempeln pump_start_ms mit einem FRISCHEREN now_ms()
- * als das ullNow, das der laufende pump_task-Zyklus am Zyklusanfang gezogen
- * hat. Die naive Differenz lief dann vorzeichenlos ueber (~2^64 ms) und der
- * Max-Runtime-Schutz latchte sofort beim Einschalten (Befund Stresstest
- * 2026-09-23, Web/C++-Pfad; CAN-Pfad laeuft im Zyklus und war nie betroffen). */
+/* Run time since pump_on() WITHOUT underflow: remote requests (pm_request_on
+ * from the command context) stamp pump_start_ms with a FRESHER now_ms() than
+ * the ullNow the running pump_task cycle took at its start. The naive
+ * difference then wrapped around unsigned (~2^64 ms) and the max-runtime
+ * protection latched right at switch-on (stress test finding 2026-09-23,
+ * web/C++ path; the CAN path runs inside the cycle and was never affected). */
 /* run_ms — milliseconds since pump_start_ms, clamped at 0 (see above).
  *
  * Called by: pm_update (global protections, RUNNING, metrics epilogue)
@@ -162,7 +162,7 @@ static void event_end(pm_t *pm)
 
 /* classify_demand — PIPE_BREAK / HAND / TANK / UNKNOWN from the plateau.
  *
- * Demand classification from the stable-phase plateau (work package §12).
+ * Demand classification from the stable-phase plateau.
  * PIPE_BREAK is decided on the FILTERED pressure vs. critical_bar; the band
  * tests use plateau_bar. Hand band is checked before tank band (overlap ->
  * HAND wins).
@@ -366,19 +366,19 @@ void pm_update(pm_t *pm, float flBar, bool bSensorOk, uint64_t ullNow)
             latch_fault(pm, PM_FAULT_SENSOR, ullNow);
         } else if (pm->relay_on) {
             uint64_t ullRun = run_ms(pm, ullNow);
-            /* Max-Runtime-Fault-Schwelle: bei AKTIVEM Timed-On (MANUAL mit
-             * Deadline) gilt das Manual-Ceiling statt max_on_ms — die
-             * Deadline-Abschaltung (Timed-Off, s. RUNNING/MANUAL) feuert
-             * dann VOR dem Fault, auch wenn Dauer > Fon_Max_On_Time.
-             * AUTO und unbegrenztes manuelles On behalten max_on_ms. */
+            /* Max-runtime fault threshold: with an ACTIVE timed on (MANUAL
+             * with deadline) the manual ceiling applies instead of
+             * max_on_ms - the deadline switch-off (see RUNNING/MANUAL) then
+             * fires BEFORE the fault, even if duration > Fon_Max_On_Time.
+             * AUTO and unlimited manual on keep max_on_ms. */
             uint64_t ullMaxRunMs =
                 (pm->mode == PM_MODE_MANUAL && pm->manual_until_ms)
                     ? (uint64_t)PM_MANUAL_MAX_ON_S * 1000ULL
                     : c->max_on_ms;
-            /* Trockenlauf-Referenz nachfuehren: der Anstieg wird vom
-             * tiefsten Punkt seit dem Start gemessen (s. pump_on). Ein
-             * trockener Lauf hebt den Druck nie — weder vom Start- noch vom
-             * Tiefstwert aus — der Schutz bleibt damit unveraendert scharf. */
+            /* Track the dry-run reference: the rise is measured from the
+             * lowest point since the start (see pump_on). A dry run never
+             * lifts the pressure - neither from the start value nor from
+             * the minimum - so the protection stays just as sharp. */
             if (pm->m.pressure_filtered_bar < pm->start_bar)
                 pm->start_bar = pm->m.pressure_filtered_bar;
             if (pm->m.pressure_filtered_bar < c->critical_bar &&
@@ -519,10 +519,10 @@ void pm_update(pm_t *pm, float flBar, bool bSensorOk, uint64_t ullNow)
         uint32_t ulRunS = (uint32_t)(run_ms(pm, ullNow) / 1000ULL);
         uint64_t ullCapMs = c->max_on_ms;
         if (pm->mode == PM_MODE_MANUAL && pm->manual_until_ms > pm->pump_start_ms) {
-            /* Aktives Timed-On: Restzeit bezieht sich auf die GEWUENSCHTE
-             * Dauer (entkoppelt von max_on_ms; die Dauer ist bereits beim
-             * Request auf PM_MANUAL_MAX_ON_S geclampt) — sonst wuerde ein
-             * 10-min-Timed-On bei Fon_Max_On_Time (5 min) gedeckelt. */
+            /* Active timed on: the remaining time refers to the REQUESTED
+             * duration (decoupled from max_on_ms; the duration was already
+             * clamped to PM_MANUAL_MAX_ON_S at the request) - otherwise a
+             * 10 min timed on would be capped at Fon_Max_On_Time (5 min). */
             ullCapMs = pm->manual_until_ms - pm->pump_start_ms;
         }
         uint32_t ulCapS = (uint32_t)(ullCapMs / 1000ULL);
@@ -561,8 +561,8 @@ bool pm_request_on(pm_t *pm, uint32_t ulDurationS, uint64_t ullNow)
         return false;
 
     pm->mode = PM_MODE_MANUAL;
-    /* Timed-On hart auf das Manual-Ceiling clampen (15 min); 0 = unbegrenzt
-     * (wie set_state On) bleibt unveraendert und unterliegt max_on_ms. */
+    /* Hard-clamp a timed on to the manual ceiling (15 min); 0 = unlimited
+     * (like set_state On) stays unchanged and is subject to max_on_ms. */
     if (ulDurationS > PM_MANUAL_MAX_ON_S) ulDurationS = PM_MANUAL_MAX_ON_S;
     pm->manual_until_ms = ulDurationS ? ullNow + (uint64_t)ulDurationS * 1000ULL : 0;
     if (!pm->event_start_ms) event_begin(pm, ullNow);

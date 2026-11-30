@@ -145,9 +145,9 @@ static void glue_wd_session_success(system_event_t eEvent, const void *pvData,
     wd_session_success_note();
 }
 
-/* The interim diagnostic event subscriber from work package 1 is gone:
- * the logging bridge (package 3) writes the same events as STRUCTURED
- * records — the text twin only duplicated every event in the ring. */
+/* No text subscriber for the diagnostic events here: the logging bridge
+ * writes them as STRUCTURED records - a text twin would only duplicate
+ * every event in the ring. */
 
 /* Known-good network backup once a session is fully up (moved here from
  * task_com: subscribing decouples the network layer from network_config).
@@ -244,7 +244,7 @@ static void glue_link_state(system_event_t eEvent, const void *pvData,
 /* glue_status_led — map session events onto the green "comm active" LED.
  *
  * Event dispatch task. Subscribed to EVT_SESSION_READY (on), EVT_SESSION_LOST
- * and EVT_WLAN_DISCONNECTED (off). No-op on boards without LEDs (devkit).
+ * and EVT_WLAN_DISCONNECTED (off). No-op without LED pins.
  * Called by: event bus
  * Calls: status_led_comm_active
  * Related: status_led_relay_active (driven from hal_relay_set, takes priority)
@@ -370,10 +370,10 @@ esp_err_t main_monitor_cycle(tm_task_ctx_t *pstCtx)
     DP_REF(System_Utilization)     = cpu_utilization_pct();
     DP_REF(System_Event_Drops)     = event_manager_drops_get();
 
-    /* Kleinster Stack-Headroom (Bytes) ueber die vom task_manager verwalteten
-     * Tasks — Datenstruktur-/Stack-Sicherheit fuer den Dauerlauf. Deckt die
-     * managed Tasks ab (u. a. den 200-ms-Pumpen-Task); local_server-Worker/
-     * httpd sind raw-xTaskCreate und hier nicht erfasst. */
+    /* Smallest stack headroom (bytes) across the tasks managed by
+     * task_manager - data-structure/stack safety for continuous operation.
+     * Covers the managed tasks (incl. the 200 ms pump task); local_server
+     * workers/httpd are raw xTaskCreate and not covered here. */
     {
         uint32_t ulMinStack = UINT32_MAX;
         for (tm_task_id_t id = 0; id < TASK_MANAGER_MAX_TASKS; id++) {
@@ -412,7 +412,7 @@ esp_err_t main_monitor_cycle(tm_task_ctx_t *pstCtx)
         logging_set_flash_level((log_level_t)DP_REF(Log_Flash_Level));
     }
 
-    /* Druck-Historie: Ring-Stats fuer Server-Diagnose spiegeln. */
+    /* Pressure history: mirror the ring stats for server diagnostics. */
     {
         pressure_history_stats_t stHist;
         pressure_history_stats_get(&stHist);
@@ -522,7 +522,7 @@ static void wlan_credentials_resolve(const char **ppstrSsid, const char **ppstrP
  */
 static bool main_init(void)
 {
-    /* Init supervision (work package 4): subscribe the main task to the
+    /* Init supervision: subscribe the main task to the
      * TWDT for the duration of the boot sequence. */
     esp_task_wdt_add(NULL);
 
@@ -542,7 +542,7 @@ static bool main_init(void)
     /* Data layer + hardware before the logic. */
     INIT_STEP(data_store_init());
 
-    /* Factory identity (Serienfertigung): serial, device_id, hw revision,
+    /* Factory identity (series production): serial, device_id, hw revision,
      * server, keys from the factory NVS partition; without it the compiled-in
      * legacy identity applies (same behaviour as before). task_com.c reads
      * the SAME factory_config, so datapoint and wire identity stay in sync
@@ -634,14 +634,14 @@ static bool main_init(void)
      * selftest so its scripting suite hits the initialised module. */
     INIT_STEP(scripting_init());
 
-    /* On-Target-Selbsttest (nur env esp32s3_test, -DFW_SELFTEST=1): laeuft
-     * VOR CANopen/WLAN, damit das Ergebnis deterministisch auf der Konsole
-     * steht; ein Fehlschlag haelt den Boot NICHT an (Diagnose bleibt
-     * erreichbar), build.sh wertet "SELFTEST PASS|FAIL" aus. */
+    /* On-target self-test (env esp32s3_test only, -DFW_SELFTEST=1): runs
+     * BEFORE CANopen/WLAN so the result is deterministic on the console; a
+     * failure does NOT stop the boot (diagnostics stay reachable), build.sh
+     * evaluates "SELFTEST PASS|FAIL". */
     if (!selftest_run())
         logging(LOG_TARGET_LOCAL, DBG_LVL_LOW, TAG, "SELFTEST FAILED (see SELFTEST lines above)");
 
-    /* CANopen slave (HW2.x transceiver; no-op on the devkit): datapoints as
+    /* CANopen slave (TJA1051T/3 transceiver on the board): datapoints as
      * object dictionary 0x2000+, TPDOs, SDO writes via the dp_write path. */
     INIT_STEP(canopen_init());
 
@@ -697,7 +697,7 @@ static bool main_init(void)
     INIT_STEP(web_ui_init(wlan_com_connected_get()) == ESP_OK);
     INIT_STEP(tm_start_all() == ESP_OK);
     /* Script engine: an active-marked script runs at boot only with
-     * Script_Autostart; OTA holds it (DOKU/Scripting.md). */
+     * Script_Autostart; OTA holds it (docs/Scripting.md). */
     event_manager_subscribe(EVT_OTA_STARTED, glue_script_ota);
     event_manager_subscribe(EVT_OTA_FAILED, glue_script_ota);
     event_manager_subscribe(EVT_OTA_REJECTED_UNSIGNED, glue_script_ota);

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
-// dry_run_watch.js — Beispielscript (nur lesend): warnt, wenn das Relais
-// laeuft, der Druck aber WATCH_S Sekunden lang nicht steigt. Ergaenzt die
-// Trockenlauf-Erkennung der Firmware um eine frei einstellbare Schwelle; der
-// eigentliche Schutz (Fon_Dry_Run_Detect_Time) bleibt in der Firmware.
+// dry_run_watch.js — example script (read-only): warns when the relay is
+// on but the pressure does not rise for WATCH_S seconds. Adds a freely
+// adjustable threshold to the firmware's dry-run detection; the actual
+// protection (Fon_Dry_Run_Detect_Time) stays in the firmware.
 
-var WATCH_S  = 20;      // Beobachtungsfenster in Sekunden
-var MIN_RISE = 0.05;    // bar, die der Druck im Fenster mindestens steigen muss
+var WATCH_S  = 20;      // observation window in seconds
+var MIN_RISE = 0.05;    // bar the pressure must rise at least within the window
 
 var startP = null, runSince = 0, warned = false;
 
-// 1x/s: Druckanstieg je Fenster pruefen, solange das Relais an ist.
+// 1x/s: check the pressure rise per window while the relay is on.
 function tick() {
     var on = dp.get('Fon_Relay_Output');
     var p  = dp.get('Fon_Current_Pressure');
@@ -22,10 +22,10 @@ function tick() {
     runSince++;
     if (runSince >= WATCH_S) {
         if (p - startP < MIN_RISE && !warned) {
-            log('WARN Druck steigt nicht: ' + startP.toFixed(2) + ' -> ' +
+            log('WARN pressure not rising: ' + startP.toFixed(2) + ' -> ' +
                 p.toFixed(2) + ' bar in ' + runSince + ' s');
             warned = true;
         }
-        startP = p; runSince = 0;        // naechstes Fenster
+        startP = p; runSince = 0;        // next window
     }
 }

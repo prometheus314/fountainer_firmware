@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
 #
-# Host-Tests Logging-Erweiterungen — gcc, ohne ESP-IDF.
-#   test_log_repeat   Wiederholungs-Unterdrueckung (src/components/logging/src/log_repeat.c, pur)
-# Der Byte-Ring selbst wird weiter in test/host/run.sh (test_log_ring) geprueft.
+# Host tests for the logging extensions - gcc, no ESP-IDF.
+#   test_log_repeat   repeat suppression (src/components/logging/src/log_repeat.c, pure)
+# The byte ring itself is still tested in test/host/run.sh (test_log_ring).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ESP="$(cd "$HERE/../../.." && pwd)"

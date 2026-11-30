@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test web_auth.c (pur): Base64-Decoder (RFC-4648-Vektoren, strikte
- * Syntax), Basic-Auth-Pruefung (Schema, Zugangsdaten, leeres Passwort =
- * gesperrt, Doppelpunkt im Passwort), Lockout-Automat (5 Fehlversuche ->
- * 60 s Sperre, Ablauf, Erfolg setzt zurueck).
+ * Host test web_auth.c (pure): Base64 decoder (RFC 4648 vectors, strict
+ * syntax), Basic auth check (scheme, credentials, empty password =
+ * locked, colon in the password), lockout state machine (5 failed attempts
+ * -> 60 s lock, expiry, success resets).
  */
 #include <stdio.h>
 #include <string.h>
@@ -28,36 +28,36 @@ static void suite_base64(void)
     TCHECK(b64_eq("Zm9vYmFy", "foobar"), "RFC: foobar");
     TCHECK(b64_eq("YWRtaW46Zm91bnRhaW5lcg==", "admin:fountainer"), "admin:fountainer");
     uint8_t out[8];
-    TCHECK(web_base64_decode("Zm9", 3, out, sizeof out) == 0, "Laenge nicht durch 4 teilbar");
-    TCHECK(web_base64_decode("Zm9v!A==", 8, out, sizeof out) == 0, "ungueltiges Zeichen");
-    TCHECK(web_base64_decode("Zg==Zg==", 8, out, sizeof out) == 0, "Padding mitten drin");
-    TCHECK(web_base64_decode("Z===", 4, out, sizeof out) == 0, "drei Padding-Zeichen");
-    TCHECK(web_base64_decode("Zm9vYmFy", 8, out, 3) == 0, "Zielpuffer zu klein");
-    TCHECK(web_base64_decode("", 0, out, sizeof out) == 0, "leer");
+    TCHECK(web_base64_decode("Zm9", 3, out, sizeof out) == 0, "length not divisible by 4");
+    TCHECK(web_base64_decode("Zm9v!A==", 8, out, sizeof out) == 0, "invalid character");
+    TCHECK(web_base64_decode("Zg==Zg==", 8, out, sizeof out) == 0, "padding in the middle");
+    TCHECK(web_base64_decode("Z===", 4, out, sizeof out) == 0, "three padding characters");
+    TCHECK(web_base64_decode("Zm9vYmFy", 8, out, 3) == 0, "destination buffer too small");
+    TCHECK(web_base64_decode("", 0, out, sizeof out) == 0, "empty");
 }
 
 static void suite_auth(void)
 {
     const char *ok = "Basic YWRtaW46Zm91bnRhaW5lcg==";   /* admin:fountainer */
-    TCHECK(web_auth_check(ok, "admin", "fountainer"), "korrekt");
-    TCHECK(web_auth_check("basic YWRtaW46Zm91bnRhaW5lcg==", "admin", "fountainer"), "Schema case-insensitiv");
-    TCHECK(!web_auth_check(ok, "admin", "fountaineR"), "falsches Passwort");
-    TCHECK(!web_auth_check(ok, "Admin", "fountainer"), "falscher Benutzer");
-    TCHECK(!web_auth_check(ok, "admin", ""), "leeres Passwort sperrt");
-    TCHECK(!web_auth_check(ok, "admin", NULL), "NULL-Passwort sperrt");
-    TCHECK(!web_auth_check(NULL, "admin", "fountainer"), "kein Header");
-    TCHECK(!web_auth_check("Bearer abc", "admin", "fountainer"), "anderes Schema");
-    TCHECK(!web_auth_check("Basic", "admin", "fountainer"), "Schema ohne Token");
-    TCHECK(!web_auth_check("Basic ", "admin", "fountainer"), "leeres Token");
-    TCHECK(!web_auth_check("Basic !!!!", "admin", "fountainer"), "Token kein Base64");
-    TCHECK(!web_auth_check("Basic YWRtaW46Zm91bnRhaW5lcg", "admin", "fountainer"), "Token ohne Padding");
-    /* "admin:a:b" -> Passwort enthaelt Doppelpunkt */
-    TCHECK(web_auth_check("Basic YWRtaW46YTpi", "admin", "a:b"), "Doppelpunkt im Passwort");
-    /* "admin:a" / "b" ergibt dieselbe Zeichenkette "admin:a:b" — Basic-Auth
-     * kann das prinzipbedingt nicht unterscheiden (RFC 7617), kein Test. */
-    /* Prefix/Suffix duerfen nicht genuegen */
-    TCHECK(!web_auth_check(ok, "admin", "fountaine"), "Passwort-Praefix");
-    TCHECK(!web_auth_check(ok, "admin", "fountainer1"), "Passwort-Suffix");
+    TCHECK(web_auth_check(ok, "admin", "fountainer"), "correct");
+    TCHECK(web_auth_check("basic YWRtaW46Zm91bnRhaW5lcg==", "admin", "fountainer"), "scheme case-insensitive");
+    TCHECK(!web_auth_check(ok, "admin", "fountaineR"), "wrong password");
+    TCHECK(!web_auth_check(ok, "Admin", "fountainer"), "wrong user");
+    TCHECK(!web_auth_check(ok, "admin", ""), "empty password locks");
+    TCHECK(!web_auth_check(ok, "admin", NULL), "NULL password locks");
+    TCHECK(!web_auth_check(NULL, "admin", "fountainer"), "no header");
+    TCHECK(!web_auth_check("Bearer abc", "admin", "fountainer"), "different scheme");
+    TCHECK(!web_auth_check("Basic", "admin", "fountainer"), "scheme without token");
+    TCHECK(!web_auth_check("Basic ", "admin", "fountainer"), "empty token");
+    TCHECK(!web_auth_check("Basic !!!!", "admin", "fountainer"), "token not Base64");
+    TCHECK(!web_auth_check("Basic YWRtaW46Zm91bnRhaW5lcg", "admin", "fountainer"), "token without padding");
+    /* "admin:a:b" -> password contains a colon */
+    TCHECK(web_auth_check("Basic YWRtaW46YTpi", "admin", "a:b"), "colon in the password");
+    /* "admin:a" / "b" yields the same string "admin:a:b" - Basic auth cannot
+     * tell them apart by design (RFC 7617), no test. */
+    /* a prefix/suffix must not be enough */
+    TCHECK(!web_auth_check(ok, "admin", "fountaine"), "password prefix");
+    TCHECK(!web_auth_check(ok, "admin", "fountainer1"), "password suffix");
 }
 
 static void suite_lockout(void)
@@ -65,24 +65,24 @@ static void suite_lockout(void)
     web_lockout_t l;
     web_lockout_init(&l);
     int64_t t = 1000;
-    TCHECK(web_lockout_allowed(&l, t), "initial erlaubt");
+    TCHECK(web_lockout_allowed(&l, t), "initially allowed");
     for (unsigned i = 1; i < WEB_AUTH_MAX_FAILS; i++) {
-        TCHECK(!web_lockout_fail(&l, t), "Fehlversuch %u sperrt noch nicht", i);
-        TCHECK(web_lockout_allowed(&l, t), "nach %u Fehlversuchen erlaubt", i);
+        TCHECK(!web_lockout_fail(&l, t), "failed attempt %u does not lock yet", i);
+        TCHECK(web_lockout_allowed(&l, t), "allowed after %u failed attempts", i);
     }
-    TCHECK(web_lockout_fail(&l, t), "5. Fehlversuch sperrt");
-    TCHECK(!web_lockout_allowed(&l, t), "gesperrt");
-    TCHECK(!web_lockout_allowed(&l, t + WEB_AUTH_LOCK_MS - 1), "kurz vor Ablauf gesperrt");
-    TCHECK(web_lockout_allowed(&l, t + WEB_AUTH_LOCK_MS), "nach Ablauf erlaubt");
-    TCHECK(l.total_fails == WEB_AUTH_MAX_FAILS, "Gesamtzaehler %u", (unsigned)l.total_fails);
+    TCHECK(web_lockout_fail(&l, t), "5th failed attempt locks");
+    TCHECK(!web_lockout_allowed(&l, t), "locked");
+    TCHECK(!web_lockout_allowed(&l, t + WEB_AUTH_LOCK_MS - 1), "locked just before expiry");
+    TCHECK(web_lockout_allowed(&l, t + WEB_AUTH_LOCK_MS), "allowed after expiry");
+    TCHECK(l.total_fails == WEB_AUTH_MAX_FAILS, "total counter %u", (unsigned)l.total_fails);
 
-    /* Nach Ablauf zaehlt ein neues Fenster von vorn. */
+    /* After expiry a new window counts from the start. */
     t += WEB_AUTH_LOCK_MS;
-    TCHECK(!web_lockout_fail(&l, t), "neues Fenster: 1. Fehlversuch sperrt nicht");
-    TCHECK(l.lock_until_ms == 0, "abgelaufene Sperre geloescht");
+    TCHECK(!web_lockout_fail(&l, t), "new window: 1st failed attempt does not lock");
+    TCHECK(l.lock_until_ms == 0, "expired lock cleared");
     web_lockout_success(&l);
-    TCHECK(l.fails == 0 && web_lockout_allowed(&l, t), "Erfolg setzt Fenster zurueck");
-    TCHECK(l.total_fails == WEB_AUTH_MAX_FAILS + 1, "Gesamtzaehler bleibt");
+    TCHECK(l.fails == 0 && web_lockout_allowed(&l, t), "success resets the window");
+    TCHECK(l.total_fails == WEB_AUTH_MAX_FAILS + 1, "total counter stays");
 }
 
 int main(void)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * web_auth — HTTP Basic-Auth check + brute-force lockout (DOKU/WebUI.md).
+ * web_auth — HTTP Basic-Auth check + brute-force lockout (docs/WebUI.md).
  * Pure C, no IDF dependency: the server passes the raw Authorization header
  * and the configured credentials, the lockout gets the current time injected.
  * Host-tested in test/host/web_ui/test_web_auth.c, on target in the selftest.

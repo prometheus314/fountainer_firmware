@@ -2,19 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Melowsyne Unipessoal Lda
 #
-# Host-Tests der Komponente scripting (src/components/scripting) — gcc, ohne
-# ESP-IDF. Eigener Abschnitt mit eigenem NVS-Mock (mocks/nvs.h: In-Memory-
-# Store mit Fehlerinjektion), die uebrigen Mocks kommen aus test/host/mocks.
-#   test_script_store    NVS-Blob-Stufe: CRC, Roundtrip, Reboot, Erase, Faults
-#   test_scripting_core  Kommandos/Zustaende + Script_*-Spiegel (datapoints.c),
-#                        Engine-Steuerung ueber mocks/script_runner_mock.c
-#   test_script_engine   echte Duktape-Engine (vendored duktape.c) + JS-API auf
-#                        dem budgetierten Arena-Mock (mocks/multi_heap.h)
-#   test_script_chunks   Base64 + Chunk-Assembler (script_put/script_get), pur
-#   test_script_proto    script_put/script_get als cJSON-Kommandos durch
-#                        scripting.c (Staging -> Script_Command 1 -> Store)
-#   test_script_examples jedes examples/scripts/*.js in der echten Engine:
-#                        laden + 1500 Ticks auf einem Druck-/Relais-Profil
+# Host tests of the scripting component (src/components/scripting) - gcc, no
+# ESP-IDF. Separate section with its own NVS mock (mocks/nvs.h: in-memory
+# store with fault injection); the other mocks come from test/host/mocks.
+#   test_script_store    NVS blob tier: CRC, round trip, reboot, erase, faults
+#   test_scripting_core  commands/states + Script_* mirror (datapoints.c),
+#                        engine control through mocks/script_runner_mock.c
+#   test_script_engine   real Duktape engine (vendored duktape.c) + JS API on
+#                        the budgeted arena mock (mocks/multi_heap.h)
+#   test_script_chunks   Base64 + chunk assembler (script_put/script_get), pure
+#   test_script_proto    script_put/script_get as cJSON commands through
+#                        scripting.c (staging -> Script_Command 1 -> store)
+#   test_script_examples every examples/scripts/*.js in the real engine:
+#                        load + 1500 ticks on a pressure/relay profile
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ESP="$(cd "$HERE/../../.." && pwd)"
@@ -30,7 +30,7 @@ else
     for d in "$PIO_PKGS"/framework-espidf*/components/json/cJSON; do
         [ -f "$d/cJSON.c" ] && CJDIR="$d" && break
     done
-    [ -n "$CJDIR" ] || { echo "FEHLER: cJSON-Quelle nicht gefunden" >&2; exit 1; }
+    [ -n "$CJDIR" ] || { echo "ERROR: cJSON source not found" >&2; exit 1; }
     CJSON_INC=(-I"$CJDIR"); CJSON_SRC=("$CJDIR/cJSON.c")
 fi
 
@@ -59,7 +59,7 @@ gcc "${COMMON[@]}" \
     -o "$OUTDIR/test_script_chunks"
 "$OUTDIR/test_script_chunks"
 
-# Quelllisten: Store/Chunks/Proto-Kern (ohne Engine) und Engine (Duktape).
+# Source lists: store/chunks/proto core (no engine) and engine (Duktape).
 CORE_SRCS=(
     "$ESP/src/components/scripting/src/scripting.c"
     "$ESP/src/components/scripting/src/script_store.c"
@@ -94,7 +94,7 @@ gcc "${COMMON[@]}" "${CJSON_INC[@]}" \
 "$OUTDIR/test_script_proto"
 
 echo "   test_script_engine"
-# Die Duktape-Amalgamation (4 MB Quelle) wird nur bei Aenderung neu uebersetzt.
+# The Duktape amalgamation (4 MB of source) is recompiled only when it changes.
 DUK_SRC="$ESP/src/components/scripting/duktape/duktape.c"
 DUK_OBJ="$OUTDIR/duktape_host.o"
 if [ ! -f "$DUK_OBJ" ] || [ "$DUK_SRC" -nt "$DUK_OBJ" ] || [ "$ESP/src/components/scripting/duktape/duk_config.h" -nt "$DUK_OBJ" ]; then
@@ -109,7 +109,7 @@ gcc "${COMMON[@]}" "${CJSON_INC[@]}" \
 "$OUTDIR/test_script_engine"
 
 echo "   test_script_examples (examples/scripts/*.js)"
-# Beispiel-log()-Aufrufe nicht auf die Konsole (nur gezaehlt).
+# Example log() calls do not go to the console (only counted).
 gcc "${COMMON[@]}" "${CJSON_INC[@]}" -DSCRIPTING_LOG_TO_CONSOLE=0 \
     "$HERE/test_script_examples.c" \
     "${ENGINE_SRCS[@]}" \

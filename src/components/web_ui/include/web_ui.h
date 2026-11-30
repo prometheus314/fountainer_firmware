@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * web_ui — plain-HTTP maintenance page on the device (DOKU/WebUI.md).
+ * web_ui — plain-HTTP maintenance page on the device (docs/WebUI.md).
  *
  * http://<device-ip>/  — heading, textarea with the script, three buttons
  * (Speichern / Aktivieren / Zuruecksetzen) and a status line. Every request

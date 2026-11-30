@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * js_binding — the JavaScript API a user script sees (DOKU/Scripting.md §8):
+ * js_binding — the JavaScript API a user script sees (docs/Scripting.md §8):
  *
  *   dp.get(name)         value of a datapoint (bool / number / string)
  *   dp.set(name, value)  write through dp_write_batch (type, bounds, cross

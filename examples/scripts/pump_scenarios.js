@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
-// pump_scenarios.js — Pumpentest VOM GERAET AUS (Devkit ohne Pumpe!): faehrt die
-// Druckszenarien von src/selftest/pump_scenarios.c ueber Fon_Pressure_Manual/
-// _Value, steuert ueber Fon_Pump_Command (4 Manual, 2 Aus, 3 Auto, 1 Ein),
-// prueft Fault/Starts/Demand und loggt PASS/FAIL je Szenario. Setzt die
-// Schwellen auf die Selbsttest-Defaults (Min 2.0, Max 3.5, Alarm 0.3/4.5 bar)
-// und stellt sie am Ende zurueck. Kurzlauf: maxOn 60 s, Startbudget Starts/h + 3. tick() 1x/s,
-// Dauer ca. 35 min. Knapp bemessen (32-kB-Arena) — Doku: DOKU/Scripting.md §11.
-// Fault 2 CritLow 3 MaxRun 4 DryRun 5 Starts; Demand 2 Hand 3 Tank 5 Bruch.
-// Zeile: Name, p0, Plateau (mbar), up (mbar/s), Dauer s, Fault, Starts min/max,
-// Fault vor s, Optionen {dead, brk:[ab s, auf, rate], tap:[ab, mit, ohne, s],
-// drop:[Periode, auf, rate], leak:[rate, Boden], man, off (s), maxOn, bud}
+// pump_scenarios.js — pump test RUN FROM THE DEVICE (device WITHOUT a pump connected!): runs
+// the pressure scenarios of src/selftest/pump_scenarios.c via Fon_Pressure_Manual/
+// _Value, controls via Fon_Pump_Command (4 manual, 2 off, 3 auto, 1 on),
+// checks fault/starts/demand and logs PASS/FAIL per scenario. Sets the
+// thresholds to the self-test defaults (min 2.0, max 3.5, alarm 0.3/4.5 bar)
+// and restores them at the end. Short run: maxOn 60 s, start budget starts/h + 3.
+// tick() 1x/s, takes ~35 min. Tight fit (32 kB arena) — docs/Scripting.md §11.
+// Fault 2 CritLow 3 MaxRun 4 DryRun 5 Starts; demand 2 hand 3 tank 5 break.
+// Row: name, p0, plateau (mbar), up (mbar/s), duration s, fault, starts min/max,
+// fault before s, options {dead, brk:[from s, to, rate], tap:[from, on, off, s],
+// drop:[period, to, rate], leak:[rate, floor], man, off (s), maxOn, bud}
 var S = [
  ['normal',        40,  3600, 500, 120, 0, 1, 1, 0],
  ['fault3-dead',   40,    40,   0,  60, 4, 1, 1, 34, {dead:1}],
@@ -27,36 +27,36 @@ var S = [
 var i = -1, ph = 0, w = 0, t = 0, s, o, p, prev, lastOff, dropUntil, offAt = -1e9;
 var pass = 0, fail = 0, K = ['Fon_Min_Pressure', 'Fon_Max_Pressure', 'Fon_Alert_High_Pressure',
     'Fon_Alert_Low_Pressure', 'Fon_Max_Starts_Per_Hour', 'Fon_Max_On_Time'], V = [2, 3.5, 4.5, 0.3, 16, 0], B = [];
-var fault, fAt, cyc, rs, mr, om, dm;   // Ergebnis: Fault, Zeit, Starts, Laufstart, max. Lauf, min. AUTO-Aus, Demand-Bits
+var fault, fAt, cyc, rs, mr, om, dm;   // result: fault, time, starts, run start, max run, min AUTO off, demand bits
 
-// x um hoechstens v auf g zu
+// x towards g by at most v
 function toward(x, g, v) { return x < g ? Math.min(x + v, g) : Math.max(x - v, g); }
-function check() {               // Grund kurz: fault/erwartet, t, starts, demand, AUTO-Aus bar, Lauf s
+function check() {               // short reason: fault/expected, t, starts, demand, AUTO off bar, run s
     if (fault !== s[5]) return 'fault ' + fault + '/' + s[5] + ' t=' + fAt;
     if (s[8] && fAt > s[8]) return 'fault t=' + fAt + ' >' + s[8];
     if (cyc < s[6] || cyc > s[7]) return 'starts ' + cyc + '/' + s[6] + '..' + s[7];
     if (o.dem && !(dm & (1 << o.dem))) return 'demand ' + o.dem;
-    if (om < 3.499) return 'aus ' + om.toFixed(2);
-    if (mr > (o.maxOn || B[5]) + 1.5) return 'lauf ' + mr;
+    if (om < 3.499) return 'off ' + om.toFixed(2);
+    if (mr > (o.maxOn || B[5]) + 1.5) return 'run ' + mr;
     return '';
 }
-// Szenario werten und loggen
+// Evaluate and log the scenario
 function fin(why) {
     if (why) fail++; else pass++;
     log((why ? 'FAIL ' : 'PASS ') + s[0] + ': ' + (why || cyc + ' starts, fault ' + fault + ' t=' + fAt + '/' + t));
-    if (fault) offAt = now();      // Kurzlauf-Konfig bleibt bis zum Ende (maxOn/bud-Szenarien stehen am Schluss)
+    if (fault) offAt = now();      // short-run config stays until the end (maxOn/bud scenarios come last)
     ph = 1;
 }
-// Start: Konfig umstellen
+// Start: switch the config
 function init() {
-    for (var k = 0; k < 6; k++) {      // Schwellen auf die Selbsttest-Defaults, Basis merken
+    for (var k = 0; k < 6; k++) {      // thresholds to the self-test defaults, remember the base
         B[k] = dp.get(K[k]);
         if (V[k]) dp.set(K[k], V[k]);
     }
     log('pump_scenarios start');
     ph = 1;
 }
-function run() {                 // Druckmodell (prev = Relais des letzten Ticks) + Beobachtung
+function run() {                 // pressure model (prev = relay of the last tick) + observation
     if (o.dead) { }
     else if (o.brk && t >= o.brk[0]) p = toward(p, o.brk[1], o.brk[2]);
     else if (o.tap && t >= o.tap[0] && t < o.tap[0] + o.tap[3])
@@ -82,23 +82,23 @@ function run() {                 // Druckmodell (prev = Relais des letzten Ticks
     prev = relay; t++;
     if (t >= s[4] || (fault && t - fAt >= 3)) fin(check());
 }
-// Ablauf je Szenario, 1x/s
+// Sequence per scenario, 1x/s
 function tick() {
     var f;
     switch (ph) {
-    case 1:                        // Vorbereitung: Manual, Override, Startdruck
+    case 1:                        // preparation: manual, override, start pressure
         if (++i >= S.length) { ph = 6; return; }
         s = S[i]; o = s[9] || {}; p = s[1]; w = 0;
         dp.set('Fon_Pump_Command', 4);
         dp.set('Fon_Pressure_Manual', true);
         dp.set('Fon_Pressure_Value', p / 1000);
         ph = 3; return;
-    case 3:                        // Aus (nur wenn Relais an: Aus setzt die Min-Aus-Zeit neu), 15 s Filter einschwingen, Fault quittieren
+    case 3:                        // off (only if relay on: off restarts the min off time), let the filter settle 15 s, ack fault
         if (++w === 1) { if (dp.get('Fon_Relay_Output')) { dp.set('Fon_Pump_Command', 2); offAt = now(); } return; }
         if (w < 15) return;
         if (dp.get('Fon_Fault_Code')) dp.set('Fon_Fault_Ack', 1);
         ph = 4; return;
-    case 4:                        // Min-Aus-Zeit seit letztem Aus abwarten, Kurzlauf-Konfig
+    case 4:                        // wait out the min off time since the last off, short-run config
         f = dp.get('Fon_Fault_Code');
         if (f) { fault = f; fin('ack ' + f); return; }
         if (now() - offAt < 31000) return;
@@ -113,12 +113,12 @@ function tick() {
         fault = 0; fAt = -1; cyc = 0; rs = 0; mr = 0; om = 99; dm = 0;
         ph = 5; return;
     case 5: run(); return;
-    case 6:                        // Abschluss: Konfig + Sensor zurueck
+    case 6:                        // wrap-up: restore config + sensor
         dp.set('Fon_Pump_Command', 2);
         dp.set('Fon_Pressure_Manual', false);
-        var R = [2, 1, 0, 3, 4, 5];        // Reihenfolge wegen Kreuzpruefung Alarm > Max > Min > Alarm-Low
+        var R = [2, 1, 0, 3, 4, 5];        // order because of the cross-check alarm > max > min > alarm low
         for (var k = 0; k < 6; k++) dp.set(K[R[k]], B[R[k]]);
-        log('pump_scenarios ENDE: ' + pass + ' PASS, ' + fail + ' FAIL');
+        log('pump_scenarios END: ' + pass + ' PASS, ' + fail + ' FAIL');
         ph = 7; return;
     }
 }

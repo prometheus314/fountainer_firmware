@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test fuer datapoints.c (dp_write_batch / dp_value_from_json) — ohne
- * ESP-IDF, gegen leichte Mocks (test/host/mocks/, DP-Mutex = echte pthread).
- * Deckt ab:
- *   A) Validierung: unknown_name / read_only / out_of_range / type_mismatch /
+ * Host test for datapoints.c (dp_write_batch / dp_value_from_json) - without
+ * ESP-IDF, against light mocks (test/host/mocks/, DP mutex = real pthread).
+ * Covers:
+ *   A) Validation: unknown_name / read_only / out_of_range / type_mismatch /
  *      too_long (F2) / constraint_violation.
- *   B) Atomarer all-or-nothing-Batch: ein Fehler -> nichts committet.
- *   C) Konkurrenz-Stress (F1): zwei Threads schreiben ueberlappend gegen
- *      Cross-Field-Constrained-DPs, ein Checker-Thread liest fortlaufend
- *      Snapshots — die Constraints duerfen NIE verletzt sein. (Vor dem
- *      TOCTOU-Fix waere das moeglich gewesen.)
+ *   B) Atomic all-or-nothing batch: one error -> nothing committed.
+ *   C) Concurrency stress (F1): two threads write overlapping values to
+ *      cross-field constrained DPs, a checker thread keeps reading
+ *      snapshots - the constraints must NEVER be violated. (Before the
+ *      TOCTOU fix that would have been possible.)
  */
 #include <assert.h>
 #include <math.h>
@@ -27,8 +27,8 @@ static int s_fail = 0;
     if (!(cond)) { printf("  FAIL: %s\n", (msg)); s_fail = 1; } \
     else         { printf("  ok  : %s\n", (msg)); } } while (0)
 
-/* Ein dp_write mit genau einem Key -> Status/Fehler ermitteln. Der Fehlertext
- * wird in ein statisches Puffer KOPIERT (cJSON wird danach freigegeben). */
+/* One dp_write with exactly one key -> return status/error. The error text
+ * is COPIED into a static buffer (the cJSON is freed afterwards). */
 static char s_err[32];
 static bool write_one(const char *name, cJSON *value, const char **err_out)
 {
@@ -64,7 +64,7 @@ static double read_num(const char *name)
 static void test_validation(void)
 {
     const char *err;
-    printf("A) Validierung:\n");
+    printf("A) Validation:\n");
 
     CHECK(!write_one("Does_Not_Exist", cJSON_CreateNumber(1), &err) &&
           err && strcmp(err, "unknown_name") == 0, "unknown_name");
@@ -84,41 +84,41 @@ static void test_validation(void)
     CHECK(!write_one("Network_SSID", cJSON_CreateString(big), &err) &&
           err && strcmp(err, "too_long") == 0, "too_long (STR > DP_STR_MAX)");
 
-    /* Fon_Min_Pressure default 2.0, Max 3.5 -> Min=5.0 verletzt Min<Max.
-     * Der Fehler wird unter dem Constraint-Feld (Fon_Max_Pressure) gemeldet;
-     * hier zaehlt: abgelehnt + Store unveraendert (Min bleibt 2.0). */
+    /* Fon_Min_Pressure default 2.0, Max 3.5 -> Min=5.0 violates Min<Max.
+     * The error is reported under the constraint field (Fon_Max_Pressure);
+     * what counts here: rejected + store unchanged (Min stays 2.0). */
     double min_before = read_num("Fon_Min_Pressure");
     CHECK(!write_one("Fon_Min_Pressure", cJSON_CreateNumber(5.0), &err),
-          "constraint_violation (Min>=Max) abgelehnt");
+          "constraint_violation (Min>=Max) rejected");
     CHECK(read_num("Fon_Min_Pressure") == min_before,
-          "constraint-verletzender Wert NICHT committet");
+          "constraint-violating value NOT committed");
 }
 
 static void test_atomic(void)
 {
-    printf("B) Atomarer Batch:\n");
+    printf("B) Atomic batch:\n");
     double before = read_num("Fon_Report_Interval");
 
-    /* gueltig + ungueltig in EINEM Batch -> alles verworfen. */
+    /* valid + invalid in ONE batch -> everything discarded. */
     cJSON *dp = cJSON_CreateObject();
-    cJSON_AddNumberToObject(dp, "Fon_Report_Interval", 42);   /* gueltig */
+    cJSON_AddNumberToObject(dp, "Fon_Report_Interval", 42);   /* valid */
     cJSON_AddNumberToObject(dp, "Fon_Max_On_Time", 1);        /* < 10 -> constraint */
     bool ok = dp_write_batch(dp, NULL, NULL);
     cJSON_Delete(dp);
 
     double after = read_num("Fon_Report_Interval");
-    CHECK(!ok, "gemischter Batch wird abgelehnt");
-    CHECK(before == after, "gueltiger Key NICHT committet (all-or-nothing)");
+    CHECK(!ok, "mixed batch is rejected");
+    CHECK(before == after, "valid key NOT committed (all-or-nothing)");
 
-    /* rein gueltiger Batch wird uebernommen. */
+    /* an all-valid batch is applied. */
     cJSON *ok_dp = cJSON_CreateObject();
     cJSON_AddNumberToObject(ok_dp, "Fon_Report_Interval", 33);
     bool ok2 = dp_write_batch(ok_dp, NULL, NULL);
     cJSON_Delete(ok_dp);
-    CHECK(ok2 && read_num("Fon_Report_Interval") == 33, "gueltiger Batch committet");
+    CHECK(ok2 && read_num("Fon_Report_Interval") == 33, "valid batch committed");
 }
 
-/* ----- C) Konkurrenz-Stress -------------------------------------------- */
+/* ----- C) Concurrency stress ------------------------------------------- */
 #define STRESS_ITERS 20000
 static atomic_int s_stop;
 
@@ -134,20 +134,20 @@ static void seed_pressures(void)
     assert(ok);
 }
 
-/* Schreibt fortlaufend EINSEITIG Min bzw. Max mit ueberlappenden Werten —
- * genau das Muster, das ohne den TOCTOU-Fix Min>=Max erzeugen koennte. */
+/* Keeps writing ONE side (Min or Max) with overlapping values - exactly
+ * the pattern that could produce Min>=Max without the TOCTOU fix. */
 static void *writer(void *arg)
 {
     const char *name = (const char *)arg;
     unsigned seed = (unsigned)(size_t)arg;
     for (int i = 0; i < STRESS_ITERS; i++) {
         double v = 1.5 + (rand_r(&seed) % 6000) / 1000.0;   /* 1.5 .. 7.5 */
-        write_one(name, cJSON_CreateNumber(v), NULL);        /* darf rejecten */
+        write_one(name, cJSON_CreateNumber(v), NULL);        /* may be rejected */
     }
     return NULL;
 }
 
-/* Liest fortlaufend Snapshots und prueft die Invariante Min < Max. */
+/* Keeps reading snapshots and checks the invariant Min < Max. */
 static void *checker(void *arg)
 {
     (void)arg;
@@ -165,13 +165,13 @@ static void *checker(void *arg)
         cJSON_Delete(names);
         cJSON_Delete(out);
     }
-    printf("  (checker: %ld Snapshots, %ld Verletzungen)\n", reads, violations);
+    printf("  (checker: %ld snapshots, %ld violations)\n", reads, violations);
     return (void *)(size_t)violations;
 }
 
 static void test_concurrency(void)
 {
-    printf("C) Konkurrenz-Stress (F1):\n");
+    printf("C) Concurrency stress (F1):\n");
     seed_pressures();
     atomic_store(&s_stop, 0);
 
@@ -185,7 +185,7 @@ static void test_concurrency(void)
     void *v = NULL;
     pthread_join(ck, &v);
 
-    CHECK((size_t)v == 0, "keine Constraint-Verletzung unter Konkurrenz");
+    CHECK((size_t)v == 0, "no constraint violation under concurrency");
 }
 
 int main(void)

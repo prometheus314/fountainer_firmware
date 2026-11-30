@@ -10,14 +10,14 @@ ota_1,      app,  ota_1,    0x7a0000, 0x780000,
 # full erase (NVS keeps its content); the firmware detects the partition at
 # runtime and stays inert without it.
 logstore,   data, 0x40,     0xf20000, 0x20000,
-# Factory-NVS (Serienfertigung, serienfertigung.md §8): geraeteindividuelle
-# Produktionsdaten (Serial, device_id, Zertifikat/Key, HMAC-Key, Server,
-# Charge), geschrieben von der Produktionsstation (factory.bin @0xf40000).
-# Gleicher Trick wie logstore: HINTER den OTA-Slots -> USB-only-Aenderung,
-# NVS/logstore/App-Slots bleiben byteidentisch; die Firmware faellt ohne
-# diese Partition auf die einkompilierte Identitaet zurueck (factory_config).
+# Factory NVS (series production, series_production.md §8): per-device
+# production data (serial, device_id, certificate/key, HMAC key, server,
+# batch), written by the production station (factory.bin @0xf40000).
+# Same trick as logstore: BEHIND the OTA slots -> USB-only change,
+# NVS/logstore/app slots stay byte-identical; without this partition the
+# firmware falls back to the compiled-in identity (factory_config).
 factory,    data, nvs,      0xf40000, 0x10000,
-# Script store tier 2 (DOKU/Scripting.md §1): two 32-K slots (header + body)
+# Script store tier 2 (docs/Scripting.md §1): two 32-K slots (header + body)
 # for the user script behind `factory` — same USB-only extension trick; the
 # firmware uses the NVS-blob tier (<= 4 kB) when this partition is missing
 # and migrates that script here on the first boot that finds the partition.

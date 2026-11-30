@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * mock_net — state and controls of the network host-test mocks
+ * mock_net - state and controls of the network host-test mocks
  * (test/host/mocks_network). One instance per test process; every mock
  * records its calls in g_mn and takes its scripted results from there.
  * mock_net_reset() restores the defaults ("everything succeeds").

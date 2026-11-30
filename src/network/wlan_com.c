@@ -450,7 +450,7 @@ bool wlan_com_saved_credentials_get(char *pstrSsid, size_t szSsid,
     pstrPassword[szN] = '\0';
 
     logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG,
-            "verwende gespeicherte ESP-WLAN-Credentials als Fallback: ssid=%s",
+            "using stored ESP WLAN credentials as fallback: ssid=%s",
             pstrSsid);
     return true;
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * script_store — persistent home of the ONE user script (DOKU/Scripting.md §1).
+ * script_store — persistent home of the ONE user script (docs/Scripting.md §1).
  *
  * Tier 2 (partition "script", subtype 0x41, 64 kB behind `factory`): two
  * 32-kB slots, each `part_hdr_t` + body. A save erases the OTHER slot,

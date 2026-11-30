@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * script_engine — the ONE Duktape heap of the device (DOKU/Scripting.md §7).
+ * script_engine — the ONE Duktape heap of the device (docs/Scripting.md §7).
  *
  * Pure wrapper around the vendored Duktape (duktape/, low-memory + ROM
  * built-ins profile from tools/vendor_duktape.sh): create the heap on the

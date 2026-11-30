@@ -39,8 +39,8 @@ SUPERVISED_CYCLE(monitor_cycle_supervised, main_monitor_cycle, WD_CH_MONITOR)
 SUPERVISED_CYCLE(pump_cycle_supervised,    pump_task_cycle,    WD_CH_PUMP)
 SUPERVISED_CYCLE(canopen_cycle_supervised, canopen_task_cycle, WD_CH_CANOPEN)
 
-/* twdt_subscribe is safe now: work package 4 raises the TWDT timeout to
- * 60 s (PANIC), well above the 5-s periods + cycle budgets. */
+/* twdt_subscribe is safe: the TWDT timeout is 60 s (PANIC), well above
+ * the 5-s periods + cycle budgets. */
 /* s_astDefs — the project's periodic task table, indexed by tm_task_id_t
  * (task_table.h). period/max_runtime feed EVT_TASK_CYCLE_OVERRUN, stack_size
  * the EVT_TASK_STACK_LOW check and System_Min_Stack_Free. */

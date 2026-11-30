@@ -1,0 +1,56 @@
+graph LR
+  linkStyle default fill:#ffffff
+
+  subgraph diagram ["Container View: Fountainer device"]
+    style diagram fill:#ffffff,stroke:#ffffff
+
+    1["<div style='font-weight: bold'>Operator</div><div style='font-size: 70%; margin-top: 0px'>[Person]</div><div style='font-size: 80%; margin-top:10px'>Monitors and controls the<br />pump through the server;<br />maintains scripts through the<br />local web UI.</div>"]
+    style 1 fill:#08427b,stroke:#052e56,color:#ffffff
+    3["<div style='font-weight: bold'>Fountainer server</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Device server (cloud):<br />protocol v2.2, telemetry,<br />control, logs, OTA images.</div>"]
+    style 3 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    4["<div style='font-weight: bold'>Maintenance client</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Local session<br />(local_maintenance_client.py)<br />on the same network as the<br />device.</div>"]
+    style 4 fill:#999999,stroke:#6b6b6b,color:#ffffff
+    5["<div style='font-weight: bold'>Pump</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Well pump, switched by a<br />solid-state relay.</div>"]
+    style 5 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
+    6["<div style='font-weight: bold'>Pressure sensor</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>0.5-4.5 V pressure sensor on<br />the ADS1115 (I2C).</div>"]
+    style 6 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
+    7["<div style='font-weight: bold'>CANopen master</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Optional CANopen master on<br />the CAN bus (TWAI).</div>"]
+    style 7 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
+
+    subgraph 8 ["Fountainer device"]
+      style 8 fill:#ffffff,stroke:#0b4884,color:#0b4884
+
+      33["<div style='font-weight: bold'>Web UI</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, esp_http_server (web_ui)]</div><div style='font-size: 80%; margin-top:10px'>HTTP page :80 with basic<br />auth: edit, activate and<br />reset the script.</div>"]
+      style 33 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      34["<div style='font-weight: bold'>Script engine</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, Duktape 2.7 (scripting)]</div><div style='font-size: 80%; margin-top:10px'>User script in JavaScript,<br />own task with static arena<br />and time limit.</div>"]
+      style 34 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      35[("<div style='font-weight: bold'>NVS</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash partition nvs]</div><div style='font-size: 80%; margin-top:10px'>Persistent datapoints<br />(configuration, network,<br />backup).</div>")]
+      style 35 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      36[("<div style='font-weight: bold'>Flash log</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash partition logstore]</div><div style='font-size: 80%; margin-top:10px'>WARN+ records, survive reboot<br />and power loss.</div>")]
+      style 36 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      37[("<div style='font-weight: bold'>Factory data</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash partition factory]</div><div style='font-size: 80%; margin-top:10px'>Serial number, device_id,<br />certificate/key, HMAC key<br />(series production).</div>")]
+      style 37 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      38[("<div style='font-weight: bold'>Script storage</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash partition script]</div><div style='font-size: 80%; margin-top:10px'>Two slots for the user<br />script.</div>")]
+      style 38 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      39[("<div style='font-weight: bold'>App slots</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash partitions]</div><div style='font-size: 80%; margin-top:10px'>A/B firmware slots<br />ota_0/ota_1 with otadata.</div>")]
+      style 39 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      9["<div style='font-weight: bold'>Firmware application</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, ESP-IDF 5.5, FreeRTOS]</div><div style='font-size: 80%; margin-top:10px'>Tasks for control,<br />measurement, communication,<br />logging and supervision.</div>"]
+      style 9 fill:#438dd5,stroke:#2e6295,color:#ffffff
+    end
+
+    1-. "<div>Monitors and controls</div><div style='font-size: 70%'>[Admin web]</div>" .->3
+    9-. "<div>Protocol v2.2, OTA download</div><div style='font-size: 70%'>[WSS :8443, HTTPS]</div>" .->3
+    4-. "<div>Local session</div><div style='font-size: 70%'>[WSS :4443]</div>" .->9
+    1-. "<div>Operates</div><div style='font-size: 70%'>[HTTP :80]</div>" .->33
+    33-. "<div>Save / activate / reset</div><div style='font-size: 70%'>[Script_Command]</div>" .->34
+    34-. "<div>dp.get / dp.set / log</div><div style='font-size: 70%'>[Datapoint API]</div>" .->9
+    34-. "<div>Reads/writes script</div><div style='font-size: 70%'></div>" .->38
+    9-. "<div>Persists datapoints</div><div style='font-size: 70%'></div>" .->35
+    9-. "<div>Writes WARN+ records</div><div style='font-size: 70%'></div>" .->36
+    9-. "<div>Reads identity at boot</div><div style='font-size: 70%'></div>" .->37
+    9-. "<div>Writes update to inactive<br />slot</div><div style='font-size: 70%'></div>" .->39
+    9-. "<div>Switches</div><div style='font-size: 70%'>[SSR]</div>" .->5
+    9-. "<div>Reads</div><div style='font-size: 70%'>[I2C]</div>" .->6
+    7-. "<div>SDO/PDO</div><div style='font-size: 70%'>[TWAI]</div>" .->9
+
+  end

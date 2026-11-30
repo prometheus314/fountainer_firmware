@@ -1,114 +1,119 @@
 # Fountainer Firmware
 
+[![CI](https://github.com/prometheus314/fountainer_firmware/actions/workflows/ci.yml/badge.svg)](https://github.com/prometheus314/fountainer_firmware/actions/workflows/ci.yml)
+
 ## Project Overview
 
-Firmware fuer die vernetzte, druckgeregelte Steuerung einer Brunnenpumpe auf
-dem ESP32-S3. Gegenstelle ist der
-[Fountainer-Server](https://github.com/prometheus314/fountainer_server).
+Firmware for the networked, pressure-regulated control of a well pump on the
+ESP32-S3. Its counterpart is the
+[Fountainer server](https://github.com/prometheus314/fountainer_server).
+
+Branches: `main` is the firmware without scripting; `feature/javascript`
+adds JavaScript scripts (Duktape) and the local web UI on top of it.
 
 ## Features
 
-- Druckregelung der Pumpe mit Trockenlauf-, Ueberdruck- und Sensorfehler-Schutz
-- Verschluesselte Server-Anbindung (WSS, mTLS, HMAC-signierte Steuernachrichten)
-- Signierte OTA-Updates mit zwei App-Slots
-- JavaScript-Scripte (Duktape), lokale Web-UI, lokaler Wartungszugang, CANopen
-- Logging mit Flash-Log, 1-Hz-Druckhistorie, Watchdog mit gestufter Wiederherstellung
+- Pressure control of the pump with dry-run, overpressure and sensor-fault protection
+- Encrypted server connection (WSS, mTLS, HMAC-signed control messages)
+- Signed OTA updates with two app slots
+- JavaScript scripts (Duktape), local web UI, local maintenance access, CANopen
+- Logging with flash log, 1 Hz pressure history, watchdog with staged recovery
 
 ## Hardware Requirements
 
-Zielhardware ist die Fountainer-24-V-Platine aus dem Projekt
+The target hardware is the Fountainer 24 V board from the project
 [fountainer_hw_24v](https://github.com/prometheus314/fountainer_hw_24v)
-(ESP32-S3 mit 16 MB Flash, Hutschienengehaeuse): Drucksensor 0-5 V ueber
-ADS1115 (I2C), Pumpenausgang ueber Solid-State-Relais, CAN-Transceiver
-TJA1051, zwei Status-LEDs. Zum Entwickeln und fuer den Selbsttest laeuft die
-Firmware auch auf einem ESP32-S3-DevKitC-1 (16 MB Flash).
-Details: [DOKU/Hardware.md](DOKU/Hardware.md).
+(ESP32-S3 with 16 MB flash, DIN-rail enclosure): 0-5 V pressure sensor via
+ADS1115 (I2C), pump output via solid-state relay, CAN transceiver
+TJA1051, two status LEDs. This board (HW2.x) is the only supported
+hardware.
+Details: [docs/Hardware.md](docs/Hardware.md).
 
 ## Pin Configuration
 
-| Funktion | 24-V-Platine (HW2.x) | DevKitC-1 |
-|---|---|---|
-| Pumpenrelais (SSR, LEDC-PWM) | GPIO 7 | GPIO 5 |
-| I2C SDA / SCL (ADS1115) | GPIO 17 / 18 | GPIO 8 / 7 |
-| CAN TX / RX / Silent | GPIO 5 / 4 / 21 | – |
-| Status-LED rot / gruen | GPIO 15 / 16 | – |
-| Konsole | UART0, GPIO 43 / 44 | USB-Serial-JTAG |
+| Function | 24 V board (HW2.x) |
+|---|---|
+| Pump relay (SSR, LEDC PWM) | GPIO 7 |
+| I2C SDA / SCL (ADS1115) | GPIO 17 / 18 |
+| CAN TX / RX / Silent | GPIO 5 / 4 / 21 |
+| Status LED red / green | GPIO 15 / 16 |
+| Console | UART0, GPIO 43 / 44 (CP2102N) |
 
-Definiert in `src/device/hal.c`; die Pinbelegung wird zur Laufzeit ueber
-`hw_rev` aus den Factory-Daten gewaehlt (`HW2...` = Platine, sonst DevKit).
+Defined in `src/device/hal.c` as one fixed pin map; `hw_rev` from the factory
+data is reported identity only and does not select pins.
 
 ## Software Requirements
 
-PlatformIO (`espressif32@6.13.0`, ESP-IDF 5.5), Python 3, gcc/make fuer die
-Host-Tests; fuer den Simulator zusaetzlich cmake, ninja, g++ (C++20), Boost,
-OpenSSL, nlohmann-json, Catch2. Details: [DOKU/INSTALL.md](DOKU/INSTALL.md).
+PlatformIO (`espressif32@6.13.0`, ESP-IDF 5.5), Python 3, gcc/make for the
+host tests; for the simulator additionally cmake, ninja, g++ (C++20), Boost,
+OpenSSL, nlohmann-json, Catch2. Details: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Getting Started
 
 ```bash
-pio run -e esp32s3 -t upload && pio device monitor   # bauen, per USB flashen, Konsole
+pio run -e esp32s3 -t upload && pio device monitor   # build, flash via USB, console
 ```
 
-Ohne eigene Secrets entsteht ein unsigniertes Labor-Image; WLAN und Server
-stehen in `src/network/network.json` (wird beim ersten Build aus der Vorlage
-kopiert). Flashen, OTA und Fertigung: [DOKU/DEPLOYMENT.md](DOKU/DEPLOYMENT.md).
+Without your own secrets the result is an unsigned lab image; Wi-Fi and server
+are configured in `src/network/network.json` (copied from the template on the
+first build). Flashing, OTA and production: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Build Instructions
 
 ```bash
-pio run -e esp32s3_ota     # Firmware bauen
-./build.sh --no-hw         # Host-Tests + signiertes OTA-Image + Simulator-Tests
-bash test/host/run.sh      # nur Host-Tests
+pio run -e esp32s3_ota     # build the firmware
+./build.sh --no-hw         # host tests + signed OTA image + simulator tests
+bash test/host/run.sh      # host tests only
 ```
 
-Umgebungen: `esp32s3` (USB), `esp32s3_ota`, `esp32s3_prod` (verlangt CA und
-Signierschluessel), `esp32s3_test` (Selbsttest). Tests: [DOKU/TESTS.md](DOKU/TESTS.md).
+Environments: `esp32s3` (USB), `esp32s3_ota`, `esp32s3_prod` (requires CA and
+signing key), `esp32s3_test` (self-test). Tests: [docs/TESTS.md](docs/TESTS.md).
 
 ## Firmware Architecture
 
-ESP-IDF/FreeRTOS-Anwendung in `src/`: `main` (Start, Verdrahtung), `core` und
-`device` (Regelschleife `pump_task`, Zustandsautomat, HAL), `network` (WLAN,
-Protokoll, OTA, lokaler Server), `components` (Datenpunkte, Events, Logging,
-Watchdog, Protokoll-Client, CANopen, Scripting, Web-UI). Diagramme (C4) und
-Einstiegspunkte: [DOKU/architecture](DOKU/architecture),
-[DOKU/ORIENTIERUNG.md](DOKU/ORIENTIERUNG.md).
+ESP-IDF/FreeRTOS application in `src/`: `main` (startup, wiring), `core` and
+`device` (control loop `pump_task`, state machine, HAL), `network` (Wi-Fi,
+protocol, OTA, local server), `components` (datapoints, events, logging,
+watchdog, protocol client, CANopen, scripting, web UI). Diagrams (C4) and
+entry points: [docs/architecture](docs/architecture),
+[docs/ORIENTATION.md](docs/ORIENTATION.md).
 
 ## Communication Interfaces
 
-| Schnittstelle | Zweck |
+| Interface | Purpose |
 |---|---|
-| WLAN, WSS + mTLS zum Server | Datenpunkte, Kommandos, Logs, OTA ([Protokoll](DOKU/Protocol_Reference.md)) |
-| Lokaler WSS-Server, Port 4443 | Wartungszugang im LAN |
-| HTTP, Port 80 | Web-UI ([WebUI](DOKU/WebUI.md)) |
-| CAN (TWAI), Standard 250 kbit/s, Node-ID 3 | CANopen-Slave ([CANopen](DOKU/CANopen.md)) |
-| USB-Serial-JTAG / UART0, 115200 Baud | Konsole, Flashen |
+| Wi-Fi, WSS + mTLS to the server | Datapoints, commands, logs, OTA ([protocol](docs/Protocol_Reference.md)) |
+| Local WSS server, port 4443 | Maintenance access on the LAN |
+| HTTP, port 80 | Web UI ([WebUI](docs/WebUI.md)) |
+| CAN (TWAI), default 250 kbit/s, node ID 3 | CANopen slave ([CANopen](docs/CANopen.md)) |
+| UART0 via CP2102N (USB-C), 115200 baud | Console, flashing |
 
 ## Memory Layout
 
-16 MB Flash, [`partitions.csv`](partitions.csv):
+16 MB flash, [`partitions.csv`](partitions.csv):
 
-| Partition | Offset | Groesse | Inhalt |
+| Partition | Offset | Size | Content |
 |---|---|---|---|
-| `nvs` | 0x9000 | 24 KiB | Einstellungen |
-| `otadata` / `phy_init` | 0xF000 / 0x11000 | 8 / 4 KiB | OTA-Auswahl, PHY-Daten |
-| `ota_0` / `ota_1` | 0x20000 / 0x7A0000 | je 7,5 MiB | App-Slots |
-| `logstore` | 0xF20000 | 128 KiB | Flash-Log |
-| `factory` | 0xF40000 | 64 KiB | Factory-Daten (Identitaet, Schluessel) |
-| `script` | 0xF50000 | 64 KiB | Script-Speicher |
+| `nvs` | 0x9000 | 24 KiB | Settings |
+| `otadata` / `phy_init` | 0xF000 / 0x11000 | 8 / 4 KiB | OTA selection, PHY data |
+| `ota_0` / `ota_1` | 0x20000 / 0x7A0000 | 7.5 MiB each | App slots |
+| `logstore` | 0xF20000 | 128 KiB | Flash log |
+| `factory` | 0xF40000 | 64 KiB | Factory data (identity, keys) |
+| `script` | 0xF50000 | 64 KiB | Script storage |
 
 ## Versioning
 
-`MAJOR.MINOR.PATCH` in [`version.txt`](version.txt); der Build
-bettet die Version ins Image ein, der Server vergleicht sie fuer OTA.
-Details: [DOKU/Development.md](DOKU/Development.md).
+`MAJOR.MINOR.PATCH` in [`version.txt`](version.txt); the build
+embeds the version in the image, the server compares it for OTA.
+Details: [docs/Development.md](docs/Development.md).
 
 ## Licence
 
-Apache License 2.0, siehe [LICENSE](LICENSE). Drittkomponenten (u. a. Duktape,
-MIT) und Namensrechte: [NOTICE](NOTICE).
+Apache License 2.0, see [LICENSE](LICENSE). Third-party components (including
+Duktape, MIT) and naming rights: [NOTICE](NOTICE).
 
 ## Maintainers
 
 Melowsyne Unipessoal Lda – Sascha G. Eurich
 ([prometheus314](https://github.com/prometheus314)).
-Weitere Dokumentation: [DOKU/README.md](DOKU/README.md).
+Further documentation: [docs/README.md](docs/README.md).

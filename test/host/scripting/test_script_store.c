@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * Host-Test script_store.c (NVS-Blob-Stufe) gegen den In-Memory-NVS-Mock:
- * CRC-Vektor, Save/Read-Roundtrip, Meta ueberlebt "Reboot", Aktiv-Flag,
- * Erase, Groessenlimits, Fehlerinjektion (Body-Write / Meta-Write), zerrissener
- * Zustand (Body passt nicht zur Meta -> read liefert -1).
+ * Host test script_store.c (NVS blob tier) against the in-memory NVS mock:
+ * CRC vector, save/read round trip, meta survives "reboot", active flag,
+ * erase, size limits, fault injection (body write / meta write), torn
+ * state (body does not match the meta -> read returns -1).
  */
 #include <stdio.h>
 #include <string.h>
@@ -15,39 +15,39 @@
 
 static void suite_crc(void)
 {
-    TCHECK(script_crc32("123456789", 9) == 0xCBF43926u, "CRC-32 Referenzvektor");
-    TCHECK(script_crc32("", 0) == 0u, "CRC-32 leer = 0");
-    TCHECK(script_crc32("a", 1) != script_crc32("b", 1), "CRC unterscheidet");
+    TCHECK(script_crc32("123456789", 9) == 0xCBF43926u, "CRC-32 reference vector");
+    TCHECK(script_crc32("", 0) == 0u, "CRC-32 empty = 0");
+    TCHECK(script_crc32("a", 1) != script_crc32("b", 1), "CRC differs");
 }
 
 static void suite_roundtrip(void)
 {
     nvs_mock_reset(); part_mock_reset(0);
     script_meta_t m;
-    TCHECK(script_store_init(), "init auf leerem NVS");
+    TCHECK(script_store_init(), "init on empty NVS");
     script_store_meta_get(&m);
-    TCHECK(m.size == 0 && !m.active, "leer: size 0, inaktiv");
+    TCHECK(m.size == 0 && !m.active, "empty: size 0, inactive");
 
     char buf[64];
-    TCHECK(script_store_read(buf, sizeof buf) == -1, "read auf leer = -1");
+    TCHECK(script_store_read(buf, sizeof buf) == -1, "read on empty = -1");
 
     const char *src = "function tick(){ dp.set('Fon_Event_Label', 2); }";
     TCHECK(script_store_save(src, strlen(src), &m), "save ok");
     TCHECK(m.size == strlen(src), "meta size %u", m.size);
     TCHECK(m.crc == script_crc32(src, strlen(src)), "meta crc");
-    TCHECK(!m.active, "nach save inaktiv");
-    TCHECK(g_nvs_mock.commit_calls >= 1, "commit nach save");
+    TCHECK(!m.active, "inactive after save");
+    TCHECK(g_nvs_mock.commit_calls >= 1, "commit after save");
 
     int n = script_store_read(buf, sizeof buf);
     TCHECK(n == (int)strlen(src), "read len %d", n);
-    TCHECK(strcmp(buf, src) == 0, "read Inhalt identisch");
-    TCHECK(script_store_read(buf, 10) == -1, "read mit zu kleinem Puffer = -1");
+    TCHECK(strcmp(buf, src) == 0, "read content identical");
+    TCHECK(script_store_read(buf, 10) == -1, "read with too small a buffer = -1");
 
-    /* "Reboot": nur der Cache geht verloren, der Mock-NVS bleibt. */
+    /* "Reboot": only the cache is lost, the mock NVS stays. */
     TCHECK(script_store_init(), "re-init");
     script_store_meta_get(&m);
-    TCHECK(m.size == strlen(src) && m.crc == script_crc32(src, strlen(src)), "meta ueberlebt reboot");
-    TCHECK(script_store_read(buf, sizeof buf) == (int)strlen(src), "body ueberlebt reboot");
+    TCHECK(m.size == strlen(src) && m.crc == script_crc32(src, strlen(src)), "meta survives reboot");
+    TCHECK(script_store_read(buf, sizeof buf) == (int)strlen(src), "body survives reboot");
 }
 
 static void suite_active_erase(void)
@@ -55,18 +55,18 @@ static void suite_active_erase(void)
     nvs_mock_reset(); part_mock_reset(0);
     script_meta_t m;
     script_store_init();
-    TCHECK(!script_store_set_active(true, &m), "activate auf leer verweigert");
+    TCHECK(!script_store_set_active(true, &m), "activate on empty refused");
     script_store_save("x=1;", 4, &m);
-    TCHECK(script_store_set_active(true, &m) && m.active, "activate gesetzt");
+    TCHECK(script_store_set_active(true, &m) && m.active, "activate set");
     script_store_init();
     script_store_meta_get(&m);
-    TCHECK(m.active, "aktiv-Flag persistent");
-    TCHECK(script_store_set_active(false, &m) && !m.active, "deaktivieren");
+    TCHECK(m.active, "active flag persistent");
+    TCHECK(script_store_set_active(false, &m) && !m.active, "deactivate");
 
     TCHECK(script_store_erase(&m), "erase ok");
-    TCHECK(m.size == 0 && !m.active, "nach erase leer");
+    TCHECK(m.size == 0 && !m.active, "empty after erase");
     char buf[16];
-    TCHECK(script_store_read(buf, sizeof buf) == -1, "read nach erase = -1");
+    TCHECK(script_store_read(buf, sizeof buf) == -1, "read after erase = -1");
     TCHECK(script_store_erase(&m), "erase idempotent (NOT_FOUND = ok)");
     script_store_init();
     script_store_meta_get(&m);
@@ -80,38 +80,37 @@ static void suite_limits_and_faults(void)
     script_store_init();
     static char big[SCRIPT_NVS_MAX_BYTES + 1];
     memset(big, 'a', sizeof big);
-    TCHECK(!script_store_save(big, 0, &m), "len 0 verweigert");
-    TCHECK(!script_store_has_partition() && script_store_max_bytes() == SCRIPT_NVS_MAX_BYTES, "NVS-Stufe: max 4096");
-    TCHECK(!script_store_save(big, SCRIPT_NVS_MAX_BYTES + 1, &m), "len max+1 verweigert");
-    TCHECK(g_nvs_mock.set_calls == 0, "Limits pruefen ohne Flash-Zugriff");
+    TCHECK(!script_store_save(big, 0, &m), "len 0 refused");
+    TCHECK(!script_store_has_partition() && script_store_max_bytes() == SCRIPT_NVS_MAX_BYTES, "NVS tier: max 4096");
+    TCHECK(!script_store_save(big, SCRIPT_NVS_MAX_BYTES + 1, &m), "len max+1 refused");
+    TCHECK(g_nvs_mock.set_calls == 0, "limits checked without flash access");
     TCHECK(script_store_save(big, SCRIPT_NVS_MAX_BYTES, &m) && m.size == SCRIPT_NVS_MAX_BYTES, "len max ok");
 
-    /* Body-Write schlaegt fehl -> alte Meta bleibt. */
+    /* Body write fails -> old meta stays. */
     const char *old = big; uint32_t old_crc = m.crc;
     g_nvs_mock.fail_next_set = 1;
-    TCHECK(!script_store_save("neu", 3, &m), "save mit Body-Fehler = false");
-    TCHECK(m.size == SCRIPT_NVS_MAX_BYTES && m.crc == old_crc, "alte Meta unveraendert");
+    TCHECK(!script_store_save("new", 3, &m), "save with body error = false");
+    TCHECK(m.size == SCRIPT_NVS_MAX_BYTES && m.crc == old_crc, "old meta unchanged");
     static char rb[SCRIPT_NVS_MAX_BYTES + 1];
-    TCHECK(script_store_read(rb, sizeof rb) == (int)SCRIPT_NVS_MAX_BYTES && !memcmp(rb, old, 8), "alter Body lesbar");
+    TCHECK(script_store_read(rb, sizeof rb) == (int)SCRIPT_NVS_MAX_BYTES && !memcmp(rb, old, 8), "old body readable");
     char part[8];
-    TCHECK(script_store_read_range(part, 100, 8) == 8 && !memcmp(part, old + 100, 8), "read_range NVS-Stufe");
-    TCHECK(script_store_read_range(part, SCRIPT_NVS_MAX_BYTES - 4, 8) == -1, "read_range ausserhalb = -1");
+    TCHECK(script_store_read_range(part, 100, 8) == 8 && !memcmp(part, old + 100, 8), "read_range NVS tier");
+    TCHECK(script_store_read_range(part, SCRIPT_NVS_MAX_BYTES - 4, 8) == -1, "read_range out of range = -1");
 
-    /* Meta-Write schlaegt fehl (Body schon neu) -> Cache alt, read erkennt CRC-Bruch. */
+    /* Meta write fails (body already new) -> cache old, read detects the CRC break. */
     g_nvs_mock.fail_next_set = 0;
-    /* erster set (body) ok, zweiter (meta) faellt: fail_next_set wird nach dem
-     * ersten Aufruf gesetzt, indem wir den Zaehler auf 2 stellen und den ersten
-     * Fehler "verbrauchen"? Einfacher: Body direkt im Mock ueberschreiben. */
+    /* Failing only the second set (meta) is awkward with fail_next_set;
+     * simpler: corrupt the body directly in the mock. */
     nvs_mock_entry_t *body = nvs_mock_find("body", 0);
-    TCHECK(body != NULL, "body-Eintrag vorhanden");
+    TCHECK(body != NULL, "body entry present");
     if (body) { body->data[0] ^= 0xFF; }
-    TCHECK(script_store_read(rb, sizeof rb) == -1, "zerrissener Body -> read -1 (CRC)");
+    TCHECK(script_store_read(rb, sizeof rb) == -1, "torn body -> read -1 (CRC)");
     script_store_meta_get(&m);
-    TCHECK(m.size == SCRIPT_NVS_MAX_BYTES, "Meta meldet weiterhin Groesse (Diagnose)");
+    TCHECK(m.size == SCRIPT_NVS_MAX_BYTES, "meta still reports the size (diagnostics)");
 
-    /* NVS nicht oeffenbar -> init false. */
+    /* NVS cannot be opened -> init false. */
     g_nvs_mock.fail_open = 1;
-    TCHECK(!script_store_init(), "init ohne NVS = false");
+    TCHECK(!script_store_init(), "init without NVS = false");
     g_nvs_mock.fail_open = 0;
 }
 
@@ -126,89 +125,89 @@ static void suite_partition(void)
     nvs_mock_reset(); part_mock_reset(1);
     script_meta_t m;
     static char big[SCRIPT_MAX_BYTES + 1], rb[SCRIPT_MAX_BYTES + 1];
-    TCHECK(script_store_init(), "init mit leerer Partition");
+    TCHECK(script_store_init(), "init with empty partition");
     TCHECK(script_store_has_partition() && script_store_max_bytes() == SCRIPT_MAX_BYTES, "Partition: max %u", SCRIPT_MAX_BYTES);
     script_store_meta_get(&m);
-    TCHECK(m.size == 0, "leer");
-    TCHECK(script_store_read(rb, sizeof rb) == -1, "read auf leer = -1");
+    TCHECK(m.size == 0, "empty");
+    TCHECK(script_store_read(rb, sizeof rb) == -1, "read on empty = -1");
 
-    /* Roundtrip 1000 B -> Slot 0. */
+    /* Round trip 1000 B -> slot 0. */
     fill(big, 1000, 'a');
     int e0 = g_part_mock.erase_calls;
     TCHECK(script_store_save(big, 1000, &m) && m.size == 1000 && m.crc == script_crc32(big, 1000) && !m.active, "save 1000 B");
-    TCHECK(g_part_mock.erase_calls == e0 + 1, "ein Erase (Zielslot)");
-    TCHECK(g_nvs_mock.set_calls == 0, "kein NVS-Zugriff in der Partitionsstufe");
-    TCHECK(script_store_read(rb, sizeof rb) == 1000 && !memcmp(rb, big, 1000), "read identisch");
+    TCHECK(g_part_mock.erase_calls == e0 + 1, "one erase (target slot)");
+    TCHECK(g_nvs_mock.set_calls == 0, "no NVS access in the partition tier");
+    TCHECK(script_store_read(rb, sizeof rb) == 1000 && !memcmp(rb, big, 1000), "read identical");
     char part[16];
     TCHECK(script_store_read_range(part, 500, 16) == 16 && !memcmp(part, big + 500, 16), "read_range");
-    TCHECK(script_store_read_range(part, 990, 16) == -1, "read_range ueber das Ende = -1");
-    TCHECK(script_store_read_range(part, 1000, 0) == 0, "read_range len 0 am Ende = 0");
+    TCHECK(script_store_read_range(part, 990, 16) == -1, "read_range past the end = -1");
+    TCHECK(script_store_read_range(part, 1000, 0) == 0, "read_range len 0 at the end = 0");
     /* Reboot. */
-    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == 1000 && m.crc == script_crc32(big, 1000)), "ueberlebt Reboot");
-    TCHECK(script_store_read(rb, sizeof rb) == 1000 && !memcmp(rb, big, 1000), "Body nach Reboot");
+    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == 1000 && m.crc == script_crc32(big, 1000)), "survives reboot");
+    TCHECK(script_store_read(rb, sizeof rb) == 1000 && !memcmp(rb, big, 1000), "body after reboot");
 
-    /* Zweites Save -> anderer Slot, hoehere Generation; altes bleibt bis zum Header gueltig. */
+    /* Second save -> other slot, higher generation; the old one stays valid until the header. */
     fill(big, 2000, 'b');
-    TCHECK(script_store_save(big, 2000, &m) && m.size == 2000, "save 2000 B (Slot 1)");
-    TCHECK(script_store_read(rb, sizeof rb) == 2000 && !memcmp(rb, big, 2000), "neuer Body");
-    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == 2000), "Reboot waehlt die neuere Generation");
+    TCHECK(script_store_save(big, 2000, &m) && m.size == 2000, "save 2000 B (slot 1)");
+    TCHECK(script_store_read(rb, sizeof rb) == 2000 && !memcmp(rb, big, 2000), "new body");
+    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == 2000), "reboot picks the newer generation");
 
-    /* Aktiv-Flag: Kopie in den anderen Slot, persistent. */
+    /* Active flag: copy into the other slot, persistent. */
     TCHECK(script_store_set_active(true, &m) && m.active, "activate");
-    TCHECK(script_store_init() && (script_store_meta_get(&m), m.active && m.size == 2000), "aktiv persistent");
-    TCHECK(script_store_read(rb, sizeof rb) == 2000 && !memcmp(rb, big, 2000), "Body nach Kopie identisch");
+    TCHECK(script_store_init() && (script_store_meta_get(&m), m.active && m.size == 2000), "active persistent");
+    TCHECK(script_store_read(rb, sizeof rb) == 2000 && !memcmp(rb, big, 2000), "body identical after copy");
     int w0 = g_part_mock.write_calls;
-    TCHECK(script_store_set_active(true, &m) && g_part_mock.write_calls == w0, "gleiches Flag: kein Flash-Zugriff");
+    TCHECK(script_store_set_active(true, &m) && g_part_mock.write_calls == w0, "same flag: no flash access");
     TCHECK(script_store_set_active(false, &m) && !m.active, "deactivate");
 
-    /* Maximalgroesse + Limit. */
+    /* Maximum size + limit. */
     fill(big, SCRIPT_MAX_BYTES, 'c');
-    TCHECK(!script_store_save(big, SCRIPT_MAX_BYTES + 1, &m), "max+1 verweigert");
+    TCHECK(!script_store_save(big, SCRIPT_MAX_BYTES + 1, &m), "max+1 refused");
     TCHECK(script_store_save(big, SCRIPT_MAX_BYTES, &m) && m.size == SCRIPT_MAX_BYTES, "max ok");
     TCHECK(script_store_read(rb, sizeof rb) == (int)SCRIPT_MAX_BYTES && !memcmp(rb, big, SCRIPT_MAX_BYTES), "max read");
 
-    /* Write-Fehler beim Body: alter Slot bleibt live. */
+    /* Write error on the body: old slot stays live. */
     uint32_t old_crc = m.crc;
     g_part_mock.fail_write = 1;
-    TCHECK(!script_store_save("neu", 3, &m) && m.size == SCRIPT_MAX_BYTES && m.crc == old_crc, "Body-Write-Fehler: alte Meta");
-    TCHECK(script_store_read(rb, sizeof rb) == (int)SCRIPT_MAX_BYTES, "alter Body lesbar");
+    TCHECK(!script_store_save("new", 3, &m) && m.size == SCRIPT_MAX_BYTES && m.crc == old_crc, "body write error: old meta");
+    TCHECK(script_store_read(rb, sizeof rb) == (int)SCRIPT_MAX_BYTES, "old body readable");
     g_part_mock.fail_erase = 1;
-    TCHECK(!script_store_save("neu", 3, &m) && m.size == SCRIPT_MAX_BYTES, "Erase-Fehler: alte Meta");
-    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == SCRIPT_MAX_BYTES), "nach Fehlern: Reboot findet den alten Slot");
+    TCHECK(!script_store_save("new", 3, &m) && m.size == SCRIPT_MAX_BYTES, "erase error: old meta");
+    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == SCRIPT_MAX_BYTES), "after errors: reboot finds the old slot");
 
-    /* Zerrissener Body (Bit im Flash gekippt) -> Slot ungueltig, aelterer Slot springt ein. */
+    /* Torn body (bit flipped in flash) -> slot invalid, the older slot takes over. */
     fill(big, 300, 'd');
     TCHECK(script_store_save(big, 300, &m), "save 300 B");
-    /* Live-Slot ermitteln: der mit size 300 im Header (Offset 8). */
+    /* Find the live slot: the one with size 300 in the header (offset 8). */
     int live = -1;
     for (int sl = 0; sl < 2; sl++) {
         uint32_t sz; memcpy(&sz, g_part_mock.flash + sl * 32768 + 8, 4);
         if (sz == 300) live = sl;
     }
-    TCHECK(live >= 0, "Live-Slot gefunden (%d)", live);
+    TCHECK(live >= 0, "live slot found (%d)", live);
     if (live >= 0) g_part_mock.flash[live * 32768 + 32 + 10] ^= 0x01;
-    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == SCRIPT_MAX_BYTES), "kaputter Body -> aelterer Slot (%u B)", m.size);
-    TCHECK(script_store_read(rb, sizeof rb) == (int)SCRIPT_MAX_BYTES, "aelterer Body lesbar");
+    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == SCRIPT_MAX_BYTES), "broken body -> older slot (%u B)", m.size);
+    TCHECK(script_store_read(rb, sizeof rb) == (int)SCRIPT_MAX_BYTES, "older body readable");
 
-    /* Erase -> leer, idempotent, persistent. */
+    /* Erase -> empty, idempotent, persistent. */
     TCHECK(script_store_erase(&m) && m.size == 0, "erase");
     TCHECK(script_store_erase(&m), "erase idempotent");
-    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == 0), "nach Erase leer (Reboot)");
-    TCHECK(script_store_read(rb, sizeof rb) == -1, "read nach erase = -1");
+    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == 0), "empty after erase (reboot)");
+    TCHECK(script_store_read(rb, sizeof rb) == -1, "read after erase = -1");
 
-    /* Migration: NVS-Script + frisch gefundene Partition -> umziehen, NVS leeren. */
+    /* Migration: NVS script + newly found partition -> move, clear NVS. */
     nvs_mock_reset(); part_mock_reset(0);
-    TCHECK(script_store_init(), "init NVS-Stufe");
+    TCHECK(script_store_init(), "init NVS tier");
     fill(big, 1500, 'e');
-    TCHECK(script_store_save(big, 1500, &m) && script_store_set_active(true, &m), "NVS: save + aktiv");
-    part_mock_reset(1);                               /* "USB-Flash der neuen Tabelle" */
-    TCHECK(script_store_init() && script_store_has_partition(), "init mit neuer Partition");
+    TCHECK(script_store_save(big, 1500, &m) && script_store_set_active(true, &m), "NVS: save + active");
+    part_mock_reset(1);                               /* "USB flash of the new table" */
+    TCHECK(script_store_init() && script_store_has_partition(), "init with new partition");
     script_store_meta_get(&m);
-    TCHECK(m.size == 1500 && m.active && m.crc == script_crc32(big, 1500), "migriert inkl. Aktiv-Flag");
-    TCHECK(script_store_read(rb, sizeof rb) == 1500 && !memcmp(rb, big, 1500), "Body aus der Partition");
-    TCHECK(nvs_mock_find("meta", 0) == NULL && nvs_mock_find("body", 0) == NULL, "NVS-Schluessel geloescht");
+    TCHECK(m.size == 1500 && m.active && m.crc == script_crc32(big, 1500), "migrated incl. active flag");
+    TCHECK(script_store_read(rb, sizeof rb) == 1500 && !memcmp(rb, big, 1500), "body from the partition");
+    TCHECK(nvs_mock_find("meta", 0) == NULL && nvs_mock_find("body", 0) == NULL, "NVS keys erased");
     part_mock_reset(0);
-    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == 0), "ohne Partition (Downgrade) ist NVS leer");
+    TCHECK(script_store_init() && (script_store_meta_get(&m), m.size == 0), "without partition (downgrade) NVS is empty");
 }
 
 int main(void)

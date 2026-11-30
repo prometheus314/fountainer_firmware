@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * tcheck — gemeinsames Pruefmakro fuer Host-Tests (gcc) und den On-Target-
- * Selbsttest (FW_SELFTEST). Header-only, nur stdio; Zaehler sind je
- * Uebersetzungseinheit statisch. Ausgabeformat (greppbar):
- *   [PREFIX]PASS <text>        nur bei TCHECK_VERBOSE
- *   [PREFIX]FAIL <datei:zeile> <text>
+ * tcheck - shared check macro for host tests (gcc) and the on-target
+ * self-test (FW_SELFTEST). Header-only, stdio only; the counters are static
+ * per translation unit. Output format (greppable):
+ *   [PREFIX]PASS <text>        only with TCHECK_VERBOSE
+ *   [PREFIX]FAIL <file:line> <text>
  *   [PREFIX]<suite>: <n> checks, <f> failed
- * TCHECK_PREFIX (z. B. "SELFTEST ") kann vor dem Include definiert werden.
+ * TCHECK_PREFIX (e.g. "SELFTEST ") may be defined before the include.
  */
 #pragma once
 #include <stdio.h>
@@ -44,7 +44,7 @@ static int s_tcheck_verbose = 0;
         }                                                                      \
     } while (0)
 
-/* Zusammenfassung drucken; Rueckgabe 0 = alles gruen (als Exit-Code nutzbar). */
+/* Print the summary; returns 0 = all passed (usable as exit code). */
 static inline int tcheck_summary(const char *suite)
 {
     TCHECK_PRINTF(TCHECK_PREFIX "%s: %d checks, %d failed\n", suite, s_tcheck_checks, s_tcheck_fails);

@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Melowsyne Unipessoal Lda
 /*
- * On-Target-Selbsttest. Nur mit
- * -DFW_SELFTEST=1 (platformio.ini env esp32s3_test) eingebaut; in allen
- * anderen Umgebungen ist selftest_run() ein leeres Inline-Makro, der Code
- * ist nicht im Image. Laeuft einmal in main_init nach command_init, VOR
- * CANopen/WLAN, und druckt greppbare Zeilen auf die serielle Konsole:
- *   SELFTEST FAIL <datei:zeile> <text>      je fehlgeschlagener Pruefung
+ * On-target self-test. Only built in with
+ * -DFW_SELFTEST=1 (platformio.ini env esp32s3_test); in every other
+ * environment selftest_run() is an empty inline macro and the code is not
+ * in the image. Runs once in main_init after command_init, BEFORE
+ * CANopen/WLAN, and prints greppable lines to the serial console:
+ *   SELFTEST FAIL <file:line> <text>        per failed check
  *   SELFTEST <suite>: <n> checks, <f> failed
- *   SELFTEST PASS | SELFTEST FAIL            Gesamtergebnis (letzte Zeile)
- * build.sh flasht die Test-Umgebung auf das USB-Devkit und wertet die
- * letzte Zeile mit tools/selftest_monitor.py aus.
+ *   SELFTEST PASS | SELFTEST FAIL            overall result (last line)
+ * build.sh flashes the test environment to the board on USB and evaluates
+ * the last line with tools/selftest_monitor.py.
  */
 #pragma once
 #include <stdbool.h>
 
 #if FW_SELFTEST
-bool selftest_run(void);          /* true = alle Pruefungen gruen */
+bool selftest_run(void);          /* true = all checks passed */
 #else
 #define selftest_run() (true)
 #endif

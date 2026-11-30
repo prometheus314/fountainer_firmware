@@ -21,7 +21,7 @@
  * Diagnostic output: prints the current values of the connected hardware
  * (ADS1115 pressure, internal ESP sensor) in one line. Reads the latest state
  * from the data_store (momentary output). Emitted every 5-s cycle at
- * DBG_LVL_LOW ("[L3][measure] Sensoren — ...").
+ * DBG_LVL_LOW ("[L3][measure] Sensors - ...").
  * Called by: measure_task_cycle
  * Calls: data_store_float_get
  */
@@ -31,7 +31,7 @@ static void measure_debug_dump(void)
     data_store_float_get(DATA_PRESSURE,          &flBar);
     data_store_float_get(DATA_ESP_INTERNAL_TEMP, &flEspTemp);
     logging(LOG_TARGET_AUTO, DBG_LVL_LOW, TAG,
-            "Sensoren — Druck (ADS1115): %.2f bar | ESP intern: %.1f C",
+            "Sensors - pressure (ADS1115): %.2f bar | ESP internal: %.1f C",
             flBar, flEspTemp);
 }
 

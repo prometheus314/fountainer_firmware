@@ -58,7 +58,7 @@
  * ============================================================= */
 
 /* --- Device identity ---------------------------------------------------------
- * Serienfertigung: serial, device_id, bearer, HMAC key/kid, server fallback
+ * Series production: serial, device_id, bearer, HMAC key/kid, server fallback
  * and (in production images) the client certificate come from factory_config
  * (factory NVS partition). Without a factory partition, factory_config
  * provides the legacy testbed identity as compiled-in fallback — the wire
@@ -140,9 +140,9 @@ static void cb_fill_snapshot(cJSON *dp_out, const cJSON *names, void *user)
 }
 
 /* Verified command -> existing command module (COMMAND/FACADE).
- * Gemeinsame Anwendungslogik OHNE power_mgmt_activity_note — so kann die
- * lokale Wartungs-Session (local_protocol) exakt dieselbe Semantik nutzen,
- * ohne das Geraet im HIGH-Power-Modus festzuhalten (Cloud-Wrapper unten). */
+ * Shared application logic WITHOUT power_mgmt_activity_note — so the local
+ * maintenance session (local_protocol) can use exactly the same semantics
+ * without holding the device in HIGH power mode (cloud wrapper below). */
 /* task_com_apply_command — execute a verified protocol command, fill the result.
  *
  * Reads command/target_state/duration_steps from the message. "link_fault" is
@@ -186,9 +186,9 @@ void task_com_apply_command(const cJSON *cmd_msg, cJSON *result_out)
 
     command_t        stCmd;
     command_result_t stRes;
-    /* Fehlerursache unterscheiden (frueher war alles "unknown_command" —
-     * irrefuehrend, wenn ein BEKANNTES Kommando nur an der Geraetelogik
-     * scheitert, z. B. manuelles Einschalten bei gelatchtem Pumpen-Fault). */
+    /* Distinguish the cause (everything used to be "unknown_command" —
+     * misleading when a KNOWN command is only refused by the device logic,
+     * e.g. manual switch-on while a pump fault is latched). */
     if (!pstrCmd || !command_protocol_map(pstrCmd, pstrTgt, ulSteps, &stCmd)) {
         cJSON_AddStringToObject(result_out, "status", "rejected");
         cJSON_AddStringToObject(result_out, "error", "unknown_command");
@@ -420,8 +420,8 @@ static void cb_on_alive(void *user)
 /* On a POOR link small frames have drastically better odds against packet
  * loss — the server simply re-polls more often via since_seq (§B2). */
 #define LOG_BATCH_BYTE_BUDGET_POOR   4000
-/* Oeffentlich, damit die lokale Wartungs-Session dieselbe Log-Pull-Logik
- * nutzt (kein Cloud-spezifischer Zustand). Signatur = fp_config-Callback. */
+/* Public so that the local maintenance session uses the same log pull logic
+ * (no cloud-specific state). Signature = fp_config callback. */
 /* task_com_fill_log_batch — fp_config_t.fill_log_batch: build a log_batch body.
  *
  * prev_boot=false: records with seq > since_seq from the RAM ring
@@ -514,11 +514,11 @@ bool task_com_log_ack_prev(uint32_t boot_id, void *user)
     return logging_ack_previous_boot(boot_id);
 }
 
-/* history_batch-Body (drucksensor_datenstruktur.md §22): Samples als kompakte
- * [seq,ts_ms,mbar,status]-Arrays, dazu Cursor-/Luecken-Metadaten. Nur ganze
- * Zahlen (cJSON-Reprint vs. MAC-Kanonisierung). now_ms = Geraete-Uptime als
- * Anker fuer die Wanduhr-Zuordnung des Servers; boot_id fuer Reboot-Erkennung
- * (Ring ist RAM-only). Cloud + lokale Wartungssession teilen diese Funktion. */
+/* history_batch body (pressure_sensor_data_structure.md §22): samples as compact
+ * [seq,ts_ms,mbar,status] arrays plus cursor/gap metadata. Integers only
+ * (cJSON reprint vs. MAC canonicalisation). now_ms = device uptime as the
+ * anchor for the server's wall-clock mapping; boot_id for reboot detection
+ * (the ring is RAM-only). Cloud + local maintenance session share this. */
 /* task_com_fill_history_batch — fp_config_t.fill_history_batch: history_batch body.
  *
  * Copies up to max_samples (cap FP_HISTORY_MAX_SAMPLES) samples with seq > since_seq from the
@@ -533,10 +533,10 @@ void task_com_fill_history_batch(cJSON *body_out, uint32_t since_seq,
                                  uint32_t max_samples, void *user)
 {
     (void)user;
-    if (max_samples > FP_HISTORY_MAX_SAMPLES)   /* lokales 4-KB-Frame-Limit */
+    if (max_samples > FP_HISTORY_MAX_SAMPLES)   /* local frame size limit   */
         max_samples = FP_HISTORY_MAX_SAMPLES;
 
-    /* Wie beim Log-Pfad: Scratch auf dem Heap, nicht auf dem Task-Stack. */
+    /* As in the log path: scratch on the heap, not on the task stack. */
     pressure_sample_t *pstSamples = malloc(sizeof(*pstSamples) * max_samples);
     pressure_history_stats_t stStats;
     size_t szN = 0;
@@ -547,7 +547,7 @@ void task_com_fill_history_batch(cJSON *body_out, uint32_t since_seq,
         pressure_history_stats_get(&stStats);
 
     log_stats_t stLog;
-    logging_stats_get(&stLog);                  /* boot_id wiederverwenden */
+    logging_stats_get(&stLog);                  /* reuse the boot_id        */
 
     cJSON_AddNumberToObject(body_out, "boot_id", stLog.ulBootId);
     cJSON_AddNumberToObject(body_out, "now_ms",
@@ -739,9 +739,9 @@ bool task_com_start(void)
     s_stCfg.on_ready      = cb_on_ready;
     s_stCfg.on_ota        = cb_on_ota;
     s_stCfg.fault_active  = cb_fault_active; /* heartbeat.fault_active     */
-    s_stCfg.fill_log_batch  = task_com_fill_log_batch;   /* logging pull (WP 3) */
+    s_stCfg.fill_log_batch  = task_com_fill_log_batch;   /* logging pull */
     s_stCfg.on_log_ack_prev = task_com_log_ack_prev;
-    s_stCfg.fill_history_batch = task_com_fill_history_batch; /* Druck-Historie */
+    s_stCfg.fill_history_batch = task_com_fill_history_batch; /* pressure history */
     s_stCfg.on_alive        = cb_on_alive;         /* WD_SESSION heartbeat */
     s_stCfg.on_session_lost = cb_on_session_lost;
     s_stCfg.fill_changes    = cb_fill_changes;     /* on-change dp_report  */
