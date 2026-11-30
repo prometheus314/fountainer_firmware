@@ -14,46 +14,43 @@ graph LR
     style 5 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
     6["<div style='font-weight: bold'>Drucksensor</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>0,5-4,5-V-Drucksensor am<br />ADS1115 (I2C).</div>"]
     style 6 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
-    7["<div style='font-weight: bold'>Klimasensor AM2302</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Umgebungstemperatur und<br />-feuchte (1-Wire).</div>"]
+    7["<div style='font-weight: bold'>CANopen-Master</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Optionaler CANopen-Master am<br />CAN-Bus (TWAI).</div>"]
     style 7 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
-    8["<div style='font-weight: bold'>CANopen-Master</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Optionaler CANopen-Master am<br />CAN-Bus (TWAI).</div>"]
-    style 8 fill:#6b6b6b,stroke:#4a4a4a,color:#ffffff
 
-    subgraph 9 ["Fountainer-Geraet"]
-      style 9 fill:#ffffff,stroke:#0b4884,color:#0b4884
+    subgraph 8 ["Fountainer-Geraet"]
+      style 8 fill:#ffffff,stroke:#0b4884,color:#0b4884
 
-      10["<div style='font-weight: bold'>Firmware-Anwendung</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, ESP-IDF 5.5, FreeRTOS]</div><div style='font-size: 80%; margin-top:10px'>Tasks fuer Regelung, Messung,<br />Kommunikation, Logging und<br />Ueberwachung.</div>"]
-      style 10 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      34["<div style='font-weight: bold'>Web-UI</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, esp_http_server (web_ui)]</div><div style='font-size: 80%; margin-top:10px'>HTTP-Seite :80 mit<br />Basic-Auth: Script<br />bearbeiten, aktivieren,<br />zuruecksetzen.</div>"]
+      33["<div style='font-weight: bold'>Web-UI</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, esp_http_server (web_ui)]</div><div style='font-size: 80%; margin-top:10px'>HTTP-Seite :80 mit<br />Basic-Auth: Script<br />bearbeiten, aktivieren,<br />zuruecksetzen.</div>"]
+      style 33 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      34["<div style='font-weight: bold'>Script-Engine</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, Duktape 2.7 (scripting)]</div><div style='font-size: 80%; margin-top:10px'>Benutzer-Script in<br />JavaScript, eigene Task mit<br />statischer Arena und<br />Zeitlimit.</div>"]
       style 34 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      35["<div style='font-weight: bold'>Script-Engine</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, Duktape 2.7 (scripting)]</div><div style='font-size: 80%; margin-top:10px'>Benutzer-Script in<br />JavaScript, eigene Task mit<br />statischer Arena und<br />Zeitlimit.</div>"]
+      35[("<div style='font-weight: bold'>NVS</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition nvs]</div><div style='font-size: 80%; margin-top:10px'>Persistente Datenpunkte<br />(Konfiguration, Netzwerk,<br />Backup).</div>")]
       style 35 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      36[("<div style='font-weight: bold'>NVS</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition nvs]</div><div style='font-size: 80%; margin-top:10px'>Persistente Datenpunkte<br />(Konfiguration, Netzwerk,<br />Backup).</div>")]
+      36[("<div style='font-weight: bold'>Flash-Log</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition logstore]</div><div style='font-size: 80%; margin-top:10px'>WARN+-Records, ueberstehen<br />Reboot und Stromausfall.</div>")]
       style 36 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      37[("<div style='font-weight: bold'>Flash-Log</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition logstore]</div><div style='font-size: 80%; margin-top:10px'>WARN+-Records, ueberstehen<br />Reboot und Stromausfall.</div>")]
+      37[("<div style='font-weight: bold'>Factory-Daten</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition factory]</div><div style='font-size: 80%; margin-top:10px'>Seriennummer, device_id,<br />Zertifikat/Key, HMAC-Key<br />(Serienfertigung).</div>")]
       style 37 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      38[("<div style='font-weight: bold'>Factory-Daten</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition factory]</div><div style='font-size: 80%; margin-top:10px'>Seriennummer, device_id,<br />Zertifikat/Key, HMAC-Key<br />(Serienfertigung).</div>")]
+      38[("<div style='font-weight: bold'>Script-Speicher</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition script]</div><div style='font-size: 80%; margin-top:10px'>Zwei Slots fuer das<br />Benutzer-Script.</div>")]
       style 38 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      39[("<div style='font-weight: bold'>Script-Speicher</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partition script]</div><div style='font-size: 80%; margin-top:10px'>Zwei Slots fuer das<br />Benutzer-Script.</div>")]
+      39[("<div style='font-weight: bold'>App-Slots</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partitionen]</div><div style='font-size: 80%; margin-top:10px'>A/B-Firmware-Slots<br />ota_0/ota_1 mit otadata.</div>")]
       style 39 fill:#438dd5,stroke:#2e6295,color:#ffffff
-      40[("<div style='font-weight: bold'>App-Slots</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flash-Partitionen]</div><div style='font-size: 80%; margin-top:10px'>A/B-Firmware-Slots<br />ota_0/ota_1 mit otadata.</div>")]
-      style 40 fill:#438dd5,stroke:#2e6295,color:#ffffff
+      9["<div style='font-weight: bold'>Firmware-Anwendung</div><div style='font-size: 70%; margin-top: 0px'>[Container: C, ESP-IDF 5.5, FreeRTOS]</div><div style='font-size: 80%; margin-top:10px'>Tasks fuer Regelung, Messung,<br />Kommunikation, Logging und<br />Ueberwachung.</div>"]
+      style 9 fill:#438dd5,stroke:#2e6295,color:#ffffff
     end
 
     1-. "<div>Ueberwacht und steuert</div><div style='font-size: 70%'>[Admin-Web]</div>" .->3
-    10-. "<div>Protokoll v2.2, OTA-Download</div><div style='font-size: 70%'>[WSS :8443, HTTPS]</div>" .->3
-    4-. "<div>Lokale Session</div><div style='font-size: 70%'>[WSS :4443]</div>" .->10
-    1-. "<div>Bedient</div><div style='font-size: 70%'>[HTTP :80]</div>" .->34
-    34-. "<div>Speichern / Aktivieren /<br />Zuruecksetzen</div><div style='font-size: 70%'>[Script_Command]</div>" .->35
-    35-. "<div>dp.get / dp.set / log</div><div style='font-size: 70%'>[Datenpunkt-API]</div>" .->10
-    35-. "<div>Liest/schreibt Script</div><div style='font-size: 70%'></div>" .->39
-    10-. "<div>Persistiert Datenpunkte</div><div style='font-size: 70%'></div>" .->36
-    10-. "<div>Schreibt WARN+-Records</div><div style='font-size: 70%'></div>" .->37
-    10-. "<div>Liest Identitaet beim Boot</div><div style='font-size: 70%'></div>" .->38
-    10-. "<div>Schreibt Update in inaktiven<br />Slot</div><div style='font-size: 70%'></div>" .->40
-    10-. "<div>Schaltet</div><div style='font-size: 70%'>[SSR]</div>" .->5
-    10-. "<div>Liest</div><div style='font-size: 70%'>[I2C]</div>" .->6
-    10-. "<div>Liest</div><div style='font-size: 70%'>[1-Wire]</div>" .->7
-    8-. "<div>SDO/PDO</div><div style='font-size: 70%'>[TWAI]</div>" .->10
+    9-. "<div>Protokoll v2.2, OTA-Download</div><div style='font-size: 70%'>[WSS :8443, HTTPS]</div>" .->3
+    4-. "<div>Lokale Session</div><div style='font-size: 70%'>[WSS :4443]</div>" .->9
+    1-. "<div>Bedient</div><div style='font-size: 70%'>[HTTP :80]</div>" .->33
+    33-. "<div>Speichern / Aktivieren /<br />Zuruecksetzen</div><div style='font-size: 70%'>[Script_Command]</div>" .->34
+    34-. "<div>dp.get / dp.set / log</div><div style='font-size: 70%'>[Datenpunkt-API]</div>" .->9
+    34-. "<div>Liest/schreibt Script</div><div style='font-size: 70%'></div>" .->38
+    9-. "<div>Persistiert Datenpunkte</div><div style='font-size: 70%'></div>" .->35
+    9-. "<div>Schreibt WARN+-Records</div><div style='font-size: 70%'></div>" .->36
+    9-. "<div>Liest Identitaet beim Boot</div><div style='font-size: 70%'></div>" .->37
+    9-. "<div>Schreibt Update in inaktiven<br />Slot</div><div style='font-size: 70%'></div>" .->39
+    9-. "<div>Schaltet</div><div style='font-size: 70%'>[SSR]</div>" .->5
+    9-. "<div>Liest</div><div style='font-size: 70%'>[I2C]</div>" .->6
+    7-. "<div>SDO/PDO</div><div style='font-size: 70%'>[TWAI]</div>" .->9
 
   end

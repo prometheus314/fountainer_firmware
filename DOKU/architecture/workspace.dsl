@@ -12,7 +12,6 @@ workspace "Fountainer Firmware" "C4-Modell der ESP32-S3-Firmware des Fountainer-
 
         pumpe = softwareSystem "Pumpe" "Brunnenpumpe, geschaltet ueber ein Solid-State-Relais." "Hardware"
         drucksensor = softwareSystem "Drucksensor" "0,5-4,5-V-Drucksensor am ADS1115 (I2C)." "Hardware"
-        klima = softwareSystem "Klimasensor AM2302" "Umgebungstemperatur und -feuchte (1-Wire)." "Hardware"
         canbus = softwareSystem "CANopen-Master" "Optionaler CANopen-Master am CAN-Bus (TWAI)." "Hardware"
 
         geraet = softwareSystem "Fountainer-Geraet" "ESP32-S3 mit Firmware: druckgeregelte Pumpensteuerung mit Fernwartung." {
@@ -37,8 +36,8 @@ workspace "Fountainer Firmware" "C4-Modell der ESP32-S3-Firmware des Fountainer-
 
                 pumptask = component "pump_task" "200-ms-Regelschleife: Druck lesen, Zustandsautomat, Relais." "src/device"
                 pumpmgr = component "pump_manager" "Reiner Zustandsautomat: Hysterese, Laufzeiten, Trockenlauf, Bedarfsklassen." "src/device"
-                measure = component "task_measure" "Klimamessung im 5-s-Takt." "src/device"
-                hal = component "hal" "Board-I/O: ADS1115, Relais, Status-LEDs, AM2302-Treiber." "src/device"
+                measure = component "task_measure" "Chip-Temperatur im 5-s-Takt." "src/device"
+                hal = component "hal" "Board-I/O: ADS1115, Relais, Status-LEDs, CAN-Transceiver." "src/device"
                 cmd = component "command" "RPCs: set_state, turn_on_duration, restart, reboot." "src/device"
                 canopen = component "canopen" "CANopen-Slave: TWAI-Bindung (canopen_task) und reiner CiA-301-Kern (co_core)." "src/device, src/components/canopen"
                 hist = component "pressure_history" "1-Hz-Druckring fuer das Nachladen der Server-Grafik." "src/components/pressure_history"
@@ -64,7 +63,6 @@ workspace "Fountainer Firmware" "C4-Modell der ESP32-S3-Firmware des Fountainer-
         wartung -> geraet "Lokale Session" "WSS :4443 (mTLS + HMAC)"
         geraet -> pumpe "Schaltet" "SSR"
         geraet -> drucksensor "Liest" "I2C/ADS1115"
-        geraet -> klima "Liest" "1-Wire"
         canbus -> geraet "Liest/schreibt Datenpunkte" "CANopen (SDO/PDO)"
 
         // Container
@@ -80,7 +78,6 @@ workspace "Fountainer Firmware" "C4-Modell der ESP32-S3-Firmware des Fountainer-
         fw -> otaslots "Schreibt Update in inaktiven Slot"
         fw -> pumpe "Schaltet" "SSR"
         fw -> drucksensor "Liest" "I2C"
-        fw -> klima "Liest" "1-Wire"
         canbus -> fw "SDO/PDO" "TWAI"
 
         // Komponenten: Kommunikation & Infrastruktur
@@ -118,15 +115,14 @@ workspace "Fountainer Firmware" "C4-Modell der ESP32-S3-Firmware des Fountainer-
         pumptask -> hist "1 Sample/s"
         pumptask -> dps "Fon_*"
         pumptask -> events "Zustand, Fehler"
-        measure -> hal "AM2302"
-        measure -> dps "Ambient_*"
+        measure -> hal "Chip-Temperatur"
+        measure -> dps "System_Temperature"
         cmd -> pumptask "set_state, restart"
         cmd -> core "Reboot"
         canopen -> dps "Objektverzeichnis 0x2000+"
         canbus -> canopen "SDO/PDO, NMT" "TWAI"
         hal -> pumpe "SSR"
         hal -> drucksensor "I2C"
-        hal -> klima "1-Wire"
         script -> dps "dp.get / dp.set"
         selftest -> pumpmgr "Szenarien"
     }
@@ -153,7 +149,7 @@ workspace "Fountainer Firmware" "C4-Modell der ESP32-S3-Firmware des Fountainer-
 
         component fw "Komponenten-Geraetelogik" {
             include taskmgr pumptask pumpmgr measure hal cmd canopen hist dps events core selftest
-            include script webui pumpe drucksensor klima canbus
+            include script webui pumpe drucksensor canbus
             autolayout lr
             description "Firmware-Anwendung, Teil 2: Regelung, Messung, Kommandos, CANopen und Anbindung der Script-Engine."
         }

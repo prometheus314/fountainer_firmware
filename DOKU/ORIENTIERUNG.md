@@ -7,7 +7,7 @@ Wegweiser fuer Einsteiger. Architekturbilder: [README](../README.md#architektur)
 | Pfad | Inhalt |
 |---|---|
 | `src/main/` | `main.c` (Bootsequenz, Verdrahtung, 5-s-Monitor), `task_table.c`, `watchdog_table.c` |
-| `src/device/` | Pumpenlogik (`pump_manager` rein, `pump_task`), Messung, `command`, `hal`, AM2302, Status-LEDs, CANopen-Bindung |
+| `src/device/` | Pumpenlogik (`pump_manager` rein, `pump_task`), Messung, `command`, `hal`, Status-LEDs, CANopen-Bindung |
 | `src/network/` | WLAN, Protokoll-Anbindung `task_com`, OTA, `network_config`, Link-Score, `local_server/` (WSS :4443) |
 | `src/core/` | Reboot-Pfad, Debug-Ausgabe, Power-Management, `data_store` |
 | `src/components/` | wiederverwendbare Komponenten ohne Pumpenwissen: `datapoints`, `clientside_protocol`, `event_manager`, `task_manager`, `logging`, `watchdog`, `canopen`, `pressure_history`, `factory_config`, `scripting`, `web_ui` |
@@ -36,7 +36,7 @@ ueber injizierte Callbacks und Tabellen: `fp_config_t` (Protokoll),
 | `event_mgr` | 5 | – | Queue | Event-Verteilung |
 | `fp_task` / `fp_tx` | 5 | – | 1 s / Queue | Protokoll-Supervisor / serialisiertes Senden |
 | `com_starter` | 5 | 1 | Semaphore | startet das Protokoll nach WLAN-Verbindung |
-| `task_measure` | 4 | 1 | 5 s | Klimamessung |
+| `task_measure` | 4 | 1 | 5 s | Chip-Temperatur |
 | `ota` | 4 | – | bei Bedarf | Download und Pruefung |
 | `main_monitor` | 3 | 0 | 5 s | System-Datenpunkte |
 | `local_worker` | 3 | – | Queue | lokaler WSS-Server |

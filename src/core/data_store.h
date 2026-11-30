@@ -21,9 +21,7 @@
 
 /* Keys of the stored values; the per-key scale lives in data_store.c. */
 typedef enum {
-    DATA_TEMPERATURE = 0,    /* °C   (AM2302)            */
-    DATA_HUMIDITY,           /* %rH  (AM2302)            */
-    DATA_PRESSURE,           /* bar  (pressure sensor 0-5V) */
+    DATA_PRESSURE = 0,         /* bar  (pressure sensor 0-5V) */
     DATA_ESP_INTERNAL_TEMP,  /* °C   (internal sensor)   */
     DATA_KEY_COUNT
 } data_key_t;

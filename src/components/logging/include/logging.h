@@ -64,13 +64,10 @@ typedef enum {
     LOG_EVT_SYSTEM_READY,
     LOG_EVT_LOW_MEMORY,               /* args: free heap bytes              */
     LOG_EVT_FATAL,
-    LOG_EVT_CLIMATE_FAIL = 120,       /* args: consecutive misses, 1=recov. */
-    LOG_EVT_NVS_SAVE_FAIL,            /* config applied in RAM only         */
-    LOG_EVT_DHT_SCAN,                 /* wiring debug: args probed pin,
-                                         ok<<8|phase (see onewire_am2302)   */
-    LOG_EVT_DHT_RAW,                  /* RETIRED (was: raw-frame sensor
-                                         debug) — id stays reserved         */
-    LOG_EVT_REPEAT,                   /* 124: summary of a suppressed run
+    /* 120: retired, id stays reserved */
+    LOG_EVT_NVS_SAVE_FAIL = 121,      /* config applied in RAM only         */
+    /* 122, 123: retired, ids stay reserved */
+    LOG_EVT_REPEAT = 124,             /* 124: summary of a suppressed run
                                          (log_repeat): args dropped count,
                                          span s; text = original head       */
 

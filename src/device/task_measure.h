@@ -6,20 +6,17 @@
 #include "task_manager.h"
 
 /* =============================================================
- * task_measure module — cyclic DEVICE sensing, run as callbacks
+ * task_measure module — slow DEVICE sensing, run as callbacks
  * under the task_manager component (TM_TASK_MEASURE in
  * src/main/task_table.c; loop/timing/stop live there).
- *   - every cycle (5 s): pressure/mV (hal), relay mirror, chip
- *     temp, pump state machine tick, edge-triggered alerts
- *   - every 60 s (sub-period): temperature + humidity (am2302)
- * Writes into data_store/datapoints; distribution via observers.
+ *   - every cycle (5 s): chip temperature -> System_Temperature,
+ *     console line with the momentary values
+ * The pressure path and the pump state machine run in pump_task
+ * (200 ms). Writes into data_store/datapoints.
  * ============================================================= */
 
-/* Cycle period (task_table.c registers TM_TASK_MEASURE with 5000 ms) and the
- * climate sub-period. NOTE: the pressure path moved to pump_task (200 ms);
- * MEASURE_PRESSURE_PERIOD_MS is kept for reference only. */
-#define MEASURE_PRESSURE_PERIOD_MS   5000
-#define MEASURE_CLIMATE_PERIOD_MS    60000
+/* Cycle period (task_table.c registers TM_TASK_MEASURE with it). */
+#define MEASURE_PERIOD_MS            5000
 
 /* task_manager callback triple (on_start / on_cycle / on_stop); the cycle
  * always returns ESP_OK and feeds WD_CH_MEASURE via the task_table wrapper. */

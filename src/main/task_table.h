@@ -17,8 +17,8 @@
 
 /* Task ids = indices into task_table.c s_astDefs; also used by main's
  * System_Min_Stack_Free scan (tm_get_stack_watermark over all ids).
- *   TM_TASK_MEASURE  task_measure: 5-s sensing (pressure mV, chip temp, DHT22
- *                    every 60 s), prio 4, core 1 -> WD_CH_MEASURE
+ *   TM_TASK_MEASURE  task_measure: 5-s slow sensing (chip temperature),
+ *                    prio 4, core 1 -> WD_CH_MEASURE
  *   TM_TASK_MONITOR  main_monitor_cycle: 5-s system metrics, power/link/trial
  *                    ticks, EVT_MONITOR_TICK, prio 3, core 0 -> WD_CH_MONITOR */
 enum {

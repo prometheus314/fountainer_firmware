@@ -228,7 +228,7 @@ RW-VOLATILE-Punkte dienen als **Kommandokanäle** („liest immer 0"):
 | Modul | DP_REF schreiben | dp_lock | High-Level |
 |---|---|---|---|
 | `device/pump_task` | alle `Fon_*`-Messwerte + Log/WD-Spiegel | ✓ (mirror, Kommandopoll, Config-Lesen) | — |
-| `device/task_measure` | Klima, Chip-Temp | — (Einzel-Skalare) | — |
+| `device/task_measure` | Chip-Temp | — (Einzel-Skalare) | — |
 | `main/main` (Monitor) | `System_*`, `Log_*`-Status, WD-Diagnose | — | — |
 | `core/power_mgmt` | `System_Power_Mode` | — | — |
 | `network/wlan_com` | `Network_IP/…`-Spiegel | ✓ (Strings!) | — |

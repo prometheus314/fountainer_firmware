@@ -96,7 +96,7 @@ brings its own mock directory, which is searched before `mocks/`:
 
 | Runner | Mocks | Units under test |
 |--------|-------|------------------|
-| `run_device.sh` | `mocks_device/` | `hal.c` (both pin maps), `onewire_am2302.c`, `status_led.c`, `task_measure.c`, `canopen_task.c` behind a TWAI mock, `data_store.c`, `debug.c`, `system.c`, `power_mgmt.c`, task and watchdog tables, further `pump_manager`/`command` edge cases |
+| `run_device.sh` | `mocks_device/` | `hal.c` (both pin maps), `status_led.c`, `task_measure.c`, `canopen_task.c` behind a TWAI mock, `data_store.c`, `debug.c`, `system.c`, `power_mgmt.c`, task and watchdog tables, further `pump_manager`/`command` edge cases |
 | `run_network.sh` | `mocks_network/` | local maintenance server (`local_server.c`, `local_protocol.c`, rate limit, buffer pool), `task_com.c`, `ota_task.c`, `wlan_com.c`, `link_quality.c`, `net_utils.c` |
 | `run_components.sh` | `mocks_components/` | `event_manager`, `task_manager`, `app_watchdog`, `logging_core`/`_bridge`/`_flash`, `pressure_history`, `factory_config`, datapoint NVS persistence, further `co_core` edge cases |
 

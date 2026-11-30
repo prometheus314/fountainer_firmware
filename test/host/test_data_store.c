@@ -46,15 +46,15 @@ int main(void)
     TCHECK(fabsf(f - 2.345f) < 1e-5f, "pressure rounds down below half (2.3454 -> %.4f)", f);
 
     /* temperature: tenths, negative values round away from zero at .5 */
-    data_store_float_set(DATA_TEMPERATURE, -7.26f);
-    data_store_float_get(DATA_TEMPERATURE, &f);
+    data_store_float_set(DATA_ESP_INTERNAL_TEMP, -7.26f);
+    data_store_float_get(DATA_ESP_INTERNAL_TEMP, &f);
     TCHECK(fabsf(f + 7.3f) < 1e-5f, "negative temperature rounds to tenths (-7.26 -> %.2f)", f);
-    data_store_float_set(DATA_TEMPERATURE, -0.04f);
-    data_store_float_get(DATA_TEMPERATURE, &f);
+    data_store_float_set(DATA_ESP_INTERNAL_TEMP, -0.04f);
+    data_store_float_get(DATA_ESP_INTERNAL_TEMP, &f);
     TCHECK(f == 0.0f, "-0.04 rounds to 0 (%.2f)", f);
-    data_store_float_set(DATA_HUMIDITY, 99.95f);
-    data_store_float_get(DATA_HUMIDITY, &f);
-    TCHECK(fabsf(f - 100.0f) < 1e-4f || fabsf(f - 99.9f) < 1e-4f, "humidity near 100 %% stays in tenths (%.2f)", f);
+    data_store_float_set(DATA_ESP_INTERNAL_TEMP, 99.95f);
+    data_store_float_get(DATA_ESP_INTERNAL_TEMP, &f);
+    TCHECK(fabsf(f - 100.0f) < 1e-4f || fabsf(f - 99.9f) < 1e-4f, "99.95 stays in tenths (%.2f)", f);
 
     /* keys are independent */
     data_store_float_set(DATA_ESP_INTERNAL_TEMP, 55.5f);

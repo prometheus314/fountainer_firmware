@@ -10,8 +10,7 @@
 #   test_debug              debug.c: level filter, console output.
 #   test_system             system.c: deferred reboot sequence.
 #   test_power_mgmt         power_mgmt.c: low/high transitions, lock balance.
-#   test_task_measure       task_measure.c: climate/pressure-noise cycle.
-#   test_onewire_am2302     onewire_am2302.c against a simulated sensor.
+#   test_task_measure       task_measure.c: chip temperature cycle.
 #   test_status_led         status_led.c: boot display, session, relay blink.
 #   test_hal                hal.c against simulated ADS1115/LEDC/GPIO drivers
 #                           (run once per hardware revision).
@@ -87,11 +86,6 @@ gcc "${CFLAGS[@]}" "${INC[@]}" "$HERE/test_task_measure.c" "$ESP/src/device/task
     "$ESP/src/core/data_store.c" "$DP" "$HERE/mocks/mocks.c" "${CJSON_SRC[@]}" -lm "${CJSON_LINK[@]}" \
     -o "$OUTDIR/test_task_measure"
 "$OUTDIR/test_task_measure"
-
-echo "== test_onewire_am2302"
-gcc "${CFLAGS[@]}" "${INC[@]}" "$HERE/test_onewire_am2302.c" "$ESP/src/device/onewire_am2302.c" \
-    -o "$OUTDIR/test_onewire_am2302"
-"$OUTDIR/test_onewire_am2302"
 
 echo "== test_status_led"
 gcc "${CFLAGS[@]}" "${INC[@]}" "$HERE/test_status_led.c" "$ESP/src/device/status_led.c" \

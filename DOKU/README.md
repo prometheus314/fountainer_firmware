@@ -22,7 +22,7 @@ darauf ankommt.
 | [Datapoints.md](Datapoints.md) | X-Macro-Datenpunkt-Engine, Report-Trigger, atomare Writes, kompletter Katalog mit NVS-ids. |
 | [Robustness.md](Robustness.md) | Watchdog-Kaskade, Link-Score und WLAN-Backoff, Trial-Reboot, Power-Management, Logging. |
 | [Development.md](Development.md) | Build-Skripte, Versionierung und Stale-Build-Falle, Release-Ablauf, Host-Tests, Konventionen. |
-| [Hardware.md](Hardware.md) | Pinbelegung, Drucksensor und Kalibrierung, Relais, AM2302, Flash-Layout. |
+| [Hardware.md](Hardware.md) | Pinbelegung, Drucksensor und Kalibrierung, Relais, Status-LEDs, CAN, Flash-Layout. |
 | [Scripting.md](Scripting.md) | JavaScript-Scripting: Duktape, JS-API, Script-Store, `Script_Command`, Tests, Vendoring. |
 | [WebUI.md](WebUI.md) | Lokale HTTP-Seite (Port 80): Basic-Auth, Lockout, HTTP-API, Tests. |
 | [CANopen.md](CANopen.md) | CANopen-Slave: Objektverzeichnis (Datenpunkte ab 0x2000), PDOs, EMCY; EDS in [canopen/](canopen/). |
